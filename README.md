@@ -6,10 +6,12 @@ privado configurable conserva archivos y evidencias.
 
 ## Requisitos
 
-- Node.js 22.12 o superior.
+- Node.js 22.12.0 o superior.
 - MariaDB 11.8.9 o compatible.
 
 ## Desarrollo local
+
+Ejecute los comandos desde la raíz del repositorio.
 
 1. Copie `.env.example` a `.env` y complete las credenciales locales.
 2. Ejecute `npm install`.
@@ -17,17 +19,27 @@ privado configurable conserva archivos y evidencias.
 4. Ejecute `npm run dev`.
 5. Abra `http://localhost:5173`.
 
+`npm run dev` compila los contratos de `@parautos/shared` antes de iniciar
+el cliente y la API. Vite redirige las solicitudes a `/api` al servidor
+local en el puerto 3000.
+
 La primera cuenta se crea una sola vez mediante `POST /api/v1/setup/initial` con
 el rol `SUPERADMINISTRADOR`.
 El token de bootstrap debe eliminarse del entorno despues de completar esa operacion.
+
+## Compilación y despliegue
+
+`npm run build:app` compila los contratos compartidos, el servidor y el cliente.
 
 En Hostinger mantenga el comando de build `npm run build` y agregue la variable
 `DEPLOY_RUN_MIGRATIONS=true`. El build compila y aplica las migraciones **antes**
 de publicar la nueva versión. Si una migración falla, Hostinger conserva la
 aplicación previamente activa; la API no ejecuta migraciones al iniciar y, por
 tanto, no queda bloqueada durante el arranque. En desarrollo local la variable
-no debe definirse y `npm run build` sólo compilará. Tras crear el primer Superadministrador,
-`BOOTSTRAP_ADMIN_TOKEN` puede eliminarse de forma segura.
+no debe definirse y `npm run build` sólo compilará.
+
+Las migraciones versionadas están en [`database/migrations/`](database/migrations/).
+La tabla `schema_migrations` registra las aplicadas en cada base de datos.
 
 ## Roles y permisos
 
@@ -79,16 +91,21 @@ Superadministrador puede promover una cuenta existente desde la edición.
 Cualquier usuario autenticado puede cambiar su propia contraseña desde el
 perfil. El cambio exige la contraseña actual y no revoca las sesiones abiertas.
 
-## Pruebas de integración con MariaDB
+## Pruebas
 
-Para ejecutar las pruebas reales de migraciones, configure las variables
+`npm test` compila los contratos compartidos y ejecuta las pruebas del servidor
+y del cliente. Las pruebas HTTP del servidor usan puertos temporales en
+`127.0.0.1`.
+
+### Integración con MariaDB
+
+Para incluir las pruebas de migraciones, exporte las variables
 `MIGRATION_TEST_DB_HOST`, `MIGRATION_TEST_DB_PORT`, `MIGRATION_TEST_DB_USER` y
-`MIGRATION_TEST_DB_PASSWORD` con una cuenta de **prueba** que sólo pueda crear y
-eliminar bases temporales. `npm test` compila los contratos compartidos, ejecuta
-las pruebas del servidor y del cliente y, con esas variables, crea una base
-efímera, aplica todas las migraciones versionadas (25 en esta revisión) y
-comprueba la migración de Superadministrador. Nunca use las
-credenciales de producción.
+`MIGRATION_TEST_DB_PASSWORD` en la sesión donde ejecuta `npm test`. Use una
+cuenta de prueba con permisos para crear y eliminar bases temporales. La suite
+crea una base temporal, aplica las migraciones de `database/migrations/` y
+comprueba la migración de Superadministrador. Si falta alguna de las cuatro
+variables, Vitest omite esta suite.
 
 Para verificar el flujo HTTP completo con datos sintéticos, dos bases temporales
 y adjuntos locales aislados, ejecute `node --import tsx scripts/audit-local.mjs`
