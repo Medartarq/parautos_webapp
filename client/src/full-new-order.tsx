@@ -5,6 +5,7 @@ import {
   type PointerEvent,
 } from "react";
 import {
+  createOrderSchema,
   isRecognizedPlate,
   normalizePlate,
   receptionStepOneSchema,
@@ -27,6 +28,7 @@ type Catalog = {
   checklist: Array<{ id: number; category: string; name: string }>;
 };
 type Point = { u: number; v: number };
+const clampCoordinate = (value: number) => Math.min(1, Math.max(0, value));
 type Evidence = { file: File; preview: string };
 type DamageBody = "V1" | "V2" | "V3" | "V4";
 type Damage = {
@@ -486,7 +488,7 @@ export function NewOrder({ onCreated, draftScope }: { onCreated: () => void; adv
         color: result.data.color,
         vin: result.data.vin || "",
         year: result.data.year ? String(result.data.year) : "",
-        mileage: result.data.mileage ? String(result.data.mileage) : "",
+        mileage: String(result.data.mileage ?? ""),
         body: String(result.data.bodyTypeId),
       }));
     }
@@ -504,8 +506,8 @@ export function NewOrder({ onCreated, draftScope }: { onCreated: () => void; adv
   const point = (event: PointerEvent<HTMLCanvasElement>) => {
     const rect = event.currentTarget.getBoundingClientRect();
     return {
-      u: (event.clientX - rect.left) / rect.width,
-      v: (event.clientY - rect.top) / rect.height,
+      u: clampCoordinate((event.clientX - rect.left) / rect.width),
+      v: clampCoordinate((event.clientY - rect.top) / rect.height),
     };
   };
   const paint = (event: PointerEvent<HTMLCanvasElement>, color: string) => {
@@ -573,69 +575,102 @@ export function NewOrder({ onCreated, draftScope }: { onCreated: () => void; adv
       return;
     }
     const stepOne = formStep();
-    if (!stepOne.success) {
+    if (!createdOrder && !stepOne.success) {
+      setStep(0);
       setMessage(stepOne.error.issues[0]?.message);
       return;
     }
-    if (Object.keys(answers).length !== catalog.checklist.length) {
-      setMessage("Responda los 44 ítems del checklist antes de crear la orden.");
+    if (!createdOrder && catalog.checklist.some((item) => !answers[item.id])) {
+      setStep(1);
+      setMessage("Responda todos los ítems del checklist antes de crear la orden.");
       return;
     }
     setSaving(true);
+    let order = createdOrder;
     try {
-      let order = createdOrder;
-      if (!order) {
-        const result = await api<{ order: { id: number; orderNumber: string } }>(
-          "/orders",
-          {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-            client: {
-              documentType: d.document.length === 11 ? "RUC" : "DNI",
-              documentNumber: d.document,
-              fullName: d.client,
-              phone: d.phone || undefined,
-              email: d.email || undefined,
-            },
-            vehicle: {
-              plate: d.plate,
-              brand: d.brand,
-              model: d.model,
-              year: d.year || undefined,
-              vin: d.vin || undefined,
-              color: d.color,
-              colorType: d.colorType,
-              bodyTypeId: Number(d.body),
-            },
-            modality: d.modality,
-            claimNumber: d.claim || undefined,
-            claimPendingReminder: d.claimPending === "true",
-            diagnosisPendingReminder: d.diagnosisPending === "true",
-            mileage: d.mileage || undefined,
-            fuelLevel: d.fuel ? Number(d.fuel) : undefined,
-            considerations: [...new Set([
-              ...flagsSelected.filter((flag) => RECEPTION_CONSIDERATION_FLAGS.includes(flag)),
-              ...(d.additionalConsideration?.trim() ? [d.additionalConsideration.trim()] : []),
-            ])],
-            damages,
-            diagnosis: undefined,
-            diagnosisLegibility,
-            diagnosisReviewState,
-            checklistReviewed: reviewed,
-            signature,
-            acceptedTerms: accepted,
-            checklist: catalog.checklist.map((item) => ({
-              itemId: item.id,
-              answer: answers[item.id],
-              observation: notes[item.id] || undefined,
-            })),
-            }),
+      if (!order && stepOne.success) {
+        const data = stepOne.data;
+        const submission = createOrderSchema.safeParse({
+          client: {
+            documentType: data.documentType,
+            documentNumber: data.documentNumber,
+            fullName: data.fullName,
+            phone: data.phone,
+            email: data.email,
           },
-        );
+          vehicle: {
+            plate: data.plate,
+            brand: data.brand,
+            model: data.model,
+            year: data.year,
+            vin: data.vin,
+            color: data.color,
+            colorType: data.colorType,
+            bodyTypeId: data.bodyTypeId,
+          },
+          modality: data.modality,
+          claimNumber: data.claimNumber,
+          claimPendingReminder: data.claimPendingReminder,
+          diagnosisPendingReminder: d.diagnosisPending === "true",
+          mileage: data.mileage,
+          fuelLevel: d.fuel ? Number(d.fuel) : undefined,
+          considerations: [...new Set([
+            ...flagsSelected.filter((flag) => RECEPTION_CONSIDERATION_FLAGS.includes(flag)),
+            ...(d.additionalConsideration?.trim() ? [d.additionalConsideration.trim()] : []),
+          ])],
+          damages: damages.map((damage) => ({
+            ...damage,
+            path: damage.path.map(({ u, v }) => ({ u: clampCoordinate(u), v: clampCoordinate(v) })),
+          })),
+          diagnosisLegibility,
+          diagnosisReviewState,
+          checklistReviewed: reviewed,
+          signature,
+          acceptedTerms: accepted,
+          checklist: catalog.checklist.map((item) => ({
+            itemId: item.id,
+            answer: answers[item.id],
+            observation: notes[item.id] || undefined,
+          })),
+        });
+        if (!submission.success) {
+          const [section, field] = submission.error.issues[0].path;
+          if (section === "checklist") {
+            const item = typeof field === "number" ? catalog.checklist[field] : undefined;
+            if (item) setOpenChecklistCategory(item.category);
+            setStep(1);
+            setMessage(item
+              ? `Revise «${item.name}». La observación admite hasta 300 caracteres.`
+              : "Revise las respuestas y observaciones del checklist.");
+          } else if (section === "considerations") {
+            setStep(2);
+            setMessage("La consideración adicional admite hasta 300 caracteres.");
+          } else if (section === "damages") {
+            setStep(3);
+            setMessage("Revise las marcas del croquis. Puede registrar hasta 100 trazos.");
+          } else if (section === "client" || section === "vehicle" || section === "fuelLevel") {
+            setStep(0);
+            setMessage(section === "client" && field === "email"
+              ? "Ingrese un correo electrónico válido."
+              : section === "client" && field === "fullName"
+                ? "El nombre del cliente debe tener al menos 3 caracteres."
+                : "Revise los datos del cliente y del vehículo.");
+          } else {
+            setMessage(section === "signature"
+              ? "Vuelva a registrar la firma de conformidad."
+              : "Revise la evaluación y las confirmaciones de la orden.");
+          }
+          return;
+        }
+        const result = await api<{ order: { id: number; orderNumber: string } }>("/orders", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(submission.data),
+        });
         order = result.order;
         setCreatedOrder(order);
       }
+      if (!order) return;
       await uploadPendingFiles(order);
       await api("/orders/reception-draft", { method: "DELETE" }).catch(() => undefined);
       await clearLocalReceptionDraft(draftScope);
@@ -644,8 +679,8 @@ export function NewOrder({ onCreated, draftScope }: { onCreated: () => void; adv
       setTimeout(onCreated, 800);
     } catch (error) {
       setMessage(
-        createdOrder
-          ? `La orden ${createdOrder.orderNumber} ya fue creada, pero faltan archivos por cargar. Use “Reintentar cargas”.`
+        order
+          ? `La orden ${order.orderNumber} ya fue creada, pero faltan archivos por cargar. Use “Reintentar cargas”.`
           : error instanceof Error
             ? error.message
             : "No fue posible crear la orden.",
@@ -857,7 +892,7 @@ export function NewOrder({ onCreated, draftScope }: { onCreated: () => void; adv
         {step === 4 && <EvidenceStep files={files} setFiles={setFiles} openCamera={openCamera} evidenceDeviceInput={evidenceDeviceInput} addEvidence={addEvidence} diagnosisFile={diagnosisFile} setDiagnosisFile={setDiagnosisFile} setDiagnosisPreview={setDiagnosisPreview} diagnosisPreview={diagnosisPreview} openDiagnosisCamera={() => openCamera("diagnosis")} diagnosisDeviceInput={diagnosisDeviceInput} selectDiagnosis={selectDiagnosis} diagnosisLegibility={diagnosisLegibility} setDiagnosisLegibility={setDiagnosisLegibility} diagnosisReviewState={diagnosisReviewState} setDiagnosisReviewState={setDiagnosisReviewState} diagnosisPending={d.diagnosisPending === "true"} setDiagnosisPending={(value) => set("diagnosisPending", String(value))} />}
         {step === 5 && <SummaryStep d={d} answers={answers} files={files} damages={damages} signatureCanvas={signatureCanvas} stroke={stroke} point={point} paint={paint} finishSignature={finishSignature} setSignature={setSignature} reviewed={reviewed} setReviewed={setReviewed} accepted={accepted} setAccepted={setAccepted} />}
       </div>
-      {message && <p className="wizard-message">{message}</p>}
+      {message && <p className="wizard-message" role="status">{message}</p>}
       <div className="wizard-actions">
         {!createdOrder && <button type="button" className="btn small reset-reception-button" disabled={saving || !draftReady} onClick={resetReception}>Reiniciar orden</button>}
         {!createdOrder && <button type="button" className="btn small clear-step-button" disabled={saving} onClick={clearCurrentStep}>Limpiar campos</button>}

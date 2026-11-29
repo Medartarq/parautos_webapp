@@ -76,7 +76,7 @@ export function ConsiderationsStep({ flagsSelected, setFlagsSelected, additional
             </div>
             <label className="consideration-additional">
               <strong>Consideración adicional</strong>
-              <textarea value={additionalConsideration} onChange={(event) => setAdditionalConsideration(event.target.value)} placeholder="Agrega una consideración manual, si corresponde." maxLength={500} />
+              <textarea value={additionalConsideration} onChange={(event) => setAdditionalConsideration(event.target.value)} placeholder="Agrega una consideración manual, si corresponde." maxLength={300} />
             </label>
           </div>
     </>
