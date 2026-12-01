@@ -2,9 +2,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const database = vi.hoisted(() => ({ connection: { beginTransaction: vi.fn(), commit: vi.fn(), rollback: vi.fn(), release: vi.fn(), query: vi.fn() } }));
 vi.mock("../../db/pool.js", () => ({ getPool: () => ({ getConnection: async () => database.connection }) }));
-import { completeFinalControl } from "./final-control-service.js";
-import { startRepair } from "./parts-service.js";
-import { transitionQuote } from "./quote-service.js";
+import { completeFinalControl } from "./servicio-control-final.js";
+import { startRepair } from "./servicio-repuestos.js";
+import { transitionQuote } from "./servicio-cotizaciones.js";
 
 describe("closed order state integrity", () => {
   beforeEach(() => { vi.resetAllMocks(); });

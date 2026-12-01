@@ -13,7 +13,7 @@ const database = vi.hoisted(() => {
 
 vi.mock("../../db/pool.js", () => ({ getPool: () => database.pool }));
 
-import { deleteQuote, listQuotes, transitionQuote, updateQuote } from "./service.js";
+import { deleteQuote, listQuotes, transitionQuote, updateQuote } from "./servicio.js";
 
 const input = {
   currency: "PEN" as const,

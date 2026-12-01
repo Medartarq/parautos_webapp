@@ -1,7 +1,7 @@
 import type { NextFunction, Request, Response } from "express";
 import { getEnvironment } from "../config/env.js";
 import { getDemoPool, runWithDatabaseScope } from "../db/pool.js";
-import { getCurrentUser, sessionCookieName } from "../modules/auth/service.js";
+import { getCurrentUser, sessionCookieName } from "../modules/auth/servicio.js";
 
 const demoCookie = "parautos_demo_mode";
 

@@ -1,7 +1,7 @@
 import type { NextFunction, Request, Response } from "express";
 import type { CurrentUser, UserRole } from "@parautos/shared";
 import { AppError } from "../errors/app-error.js";
-import { getCurrentUser, sessionCookieName } from "../modules/auth/service.js";
+import { getCurrentUser, sessionCookieName } from "../modules/auth/servicio.js";
 
 declare global {
   namespace Express {

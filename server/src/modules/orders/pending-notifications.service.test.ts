@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const database = vi.hoisted(() => ({ pool: { query: vi.fn() } }));
 vi.mock("../../db/pool.js", () => ({ getPool: () => database.pool }));
 
-import { getOperationalPendingNotifications } from "./service.js";
+import { getOperationalPendingNotifications } from "./servicio.js";
 
 describe("operational pending notifications", () => {
   beforeEach(() => vi.clearAllMocks());

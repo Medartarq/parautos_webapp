@@ -4,7 +4,7 @@ import type { Pool } from "mariadb";
 import { technicalLogger } from "../logging/technical-logger.js";
 import { getEnvironment } from "../config/env.js";
 import { closePool, getPool, runWithDatabaseScope } from "./pool.js";
-import { createOrder, createQuote, transitionQuote } from "../modules/orders/service.js";
+import { createOrder, createQuote, transitionQuote } from "../modules/orders/servicio.js";
 import { demoHash, personaFor } from "./demo-personas.js";
 import type { CreateOrderInput } from "@parautos/shared";
 

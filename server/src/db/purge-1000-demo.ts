@@ -4,10 +4,10 @@ import { fileURLToPath } from "node:url";
 import type { PoolConnection } from "mariadb";
 import { getEnvironment } from "../config/env.js";
 import { technicalLogger } from "../logging/technical-logger.js";
-import { getLocalUploadRoot } from "../modules/attachments/local-storage.js";
+import { getLocalUploadRoot } from "../modules/attachments/almacenamiento-local.js";
 import { closePool, getPool, runWithDatabaseScope } from "./pool.js";
 import { releaseConnection } from "./release-connection.js";
-import { deleteStoredFile, type StorageProvider } from "../modules/attachments/storage.js";
+import { deleteStoredFile, type StorageProvider } from "../modules/attachments/almacenamiento.js";
 
 // Los lanzadores pueden ejecutarse desde la raíz o desde `server`; el mismo
 // `object_key` puede haberse guardado bajo cualquiera de las dos raíces.

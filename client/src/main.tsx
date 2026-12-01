@@ -1,15 +1,15 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { QueryClientProvider } from "@tanstack/react-query";
-import { queryClient } from "./query-client";
+import { clienteConsultas } from "./cliente-consultas";
 import { App } from "./app";
-import { PublicTracking } from "./public-tracking";
+import { SeguimientoPublico } from "./seguimiento-publico";
 import "./styles.css";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <QueryClientProvider client={queryClient}>
-      {window.location.pathname === "/seguimiento" ? <PublicTracking /> : <App />}
+    <QueryClientProvider client={clienteConsultas}>
+      {window.location.pathname === "/seguimiento" ? <SeguimientoPublico /> : <App />}
     </QueryClientProvider>
   </StrictMode>
 );

@@ -6,7 +6,7 @@ const database = vi.hoisted(() => {
 });
 vi.mock("../../db/pool.js", () => ({ getPool: () => database.pool }));
 
-import { completeFinalControl, deliverOrder, publishReadyForPickup, reopenFinalControl, setAllLaborVerifications, setLaborVerification } from "./service.js";
+import { completeFinalControl, deliverOrder, publishReadyForPickup, reopenFinalControl, setAllLaborVerifications, setLaborVerification } from "./servicio.js";
 
 const context = { actorUserId: 3, requestId: "request-1" };
 

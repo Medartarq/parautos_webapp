@@ -6,7 +6,7 @@ const database = vi.hoisted(() => {
 });
 vi.mock("../../db/pool.js", () => ({ getPool: () => database.pool }));
 
-import { correctOperationalData } from "./service.js";
+import { correctOperationalData } from "./servicio.js";
 
 const context = [3, "request-1", "127.0.0.1", "vitest"] as const;
 const input = { phoneOverride: "999888777", emailOverride: "operaciones@parautos.pe", claimNumber: "SIN-22", claimPendingReminder: false, reason: "Corrección reportada por el cliente" };

@@ -10,9 +10,9 @@ const storage = vi.hoisted(() => ({
 }));
 
 vi.mock("../../db/pool.js", () => ({ getPool: () => database.pool }));
-vi.mock("../attachments/storage.js", () => storage);
+vi.mock("../attachments/almacenamiento.js", () => storage);
 
-import { createOrder } from "./service.js";
+import { createOrder } from "./servicio.js";
 
 const signature = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScL5wQAAAABJRU5ErkJggg==";
 const input = {

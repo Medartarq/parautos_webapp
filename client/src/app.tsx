@@ -11,30 +11,30 @@ import {
 import type { CurrentUser } from "@parautos/shared";
 import loginBackground from "./assets/login-background.webp";
 import logo from "./assets/logo_parautos.svg";
-import "./reception.css";
+import "./estilos-recepcion.css";
 import "./orders.css";
-import "./final-control.css";
+import "./control-final.css";
 import "./parts-workbench.css";
-import { NewOrder } from "./full-new-order";
-import { IndependentQuotesView } from "./independent-quotes-view";
-import { api } from "./api";
+import { NuevaOrden } from "./nueva-orden-completa";
+import { VistaCotizacionesIndependientes } from "./vista-cotizaciones-independientes";
+import { solicitarApi } from "./cliente-api";
 import { useQuery } from "@tanstack/react-query";
-import { DataScopeContext, useScopedQuery } from "./scoped-query";
-import { Pagination, usePagination, type PageInfo } from "./pagination";
+import { ContextoAmbitoDatos, usarConsultaContextual } from "./consulta-contextual";
+import { Paginacion, usarPaginacion, type InformacionPagina } from "./paginacion";
 
-const ReportsView = lazy(() => import("./reports-view").then(({ ReportsView }) => ({ default: ReportsView })));
-const OrderDetail = lazy(() => import("./order-detail").then(({ OrderDetail }) => ({ default: OrderDetail })));
-const AuditView = lazy(() => import("./audit-view").then(({ AuditView }) => ({ default: AuditView })));
-const UsersView = lazy(() => import("./users-view").then(({ UsersView }) => ({ default: UsersView })));
-const PartsRequestsView = lazy(() => import("./parts-requests-view").then(({ PartsRequestsView }) => ({ default: PartsRequestsView })));
-const ProvidersView = lazy(() => import("./providers-view").then(({ ProvidersView }) => ({ default: ProvidersView })));
-const PartsRequestDetail = lazy(() => import("./parts-request-detail").then(({ PartsRequestDetail }) => ({ default: PartsRequestDetail })));
+const VistaReportes = lazy(() => import("./vista-reportes").then(({ VistaReportes }) => ({ default: VistaReportes })));
+const DetalleOrden = lazy(() => import("./detalle-orden").then(({ DetalleOrden }) => ({ default: DetalleOrden })));
+const VistaAuditoria = lazy(() => import("./vista-auditoria").then(({ VistaAuditoria }) => ({ default: VistaAuditoria })));
+const VistaUsuarios = lazy(() => import("./vista-usuarios").then(({ VistaUsuarios }) => ({ default: VistaUsuarios })));
+const VistaSolicitudesRepuestos = lazy(() => import("./vista-solicitudes-repuestos").then(({ VistaSolicitudesRepuestos }) => ({ default: VistaSolicitudesRepuestos })));
+const VistaProveedores = lazy(() => import("./vista-proveedores").then(({ VistaProveedores }) => ({ default: VistaProveedores })));
+const DetalleSolicitudRepuestos = lazy(() => import("./detalle-solicitud-repuestos").then(({ DetalleSolicitudRepuestos }) => ({ default: DetalleSolicitudRepuestos })));
 
-type AppState = "loading" | "setup" | "login" | "dashboard";
-type Route =
+type EstadoAplicacion = "loading" | "setup" | "login" | "dashboard";
+type Ruta =
   "dashboard" | "new" | "orders" | "orderDetail" | "quotes" | "parts" | "partsDetail" | "providers" | "reports" | "audit" | "users";
-type DetailTab = "summary" | "reception" | "quotes" | "parts" | "control" | "history";
-type OperationalPendingItem = {
+type PestanaDetalle = "summary" | "reception" | "quotes" | "parts" | "control" | "history";
+type ElementoPendienteOperativo = {
   id: number;
   orderNumber: string;
   createdAt: string;
@@ -44,22 +44,22 @@ type OperationalPendingItem = {
   model: string;
   kind: "DIAGNOSIS_PENDING" | "QUOTE_PENDING";
 };
-type OperationalPendingNotifications = {
+type NotificacionesPendientesOperativas = {
   total: number;
   diagnosisCount?: number;
   quoteCount?: number;
-  diagnosisPending: Omit<OperationalPendingItem, "kind">[];
-  quotePending: Omit<OperationalPendingItem, "kind">[];
+  diagnosisPending: Omit<ElementoPendienteOperativo, "kind">[];
+  quotePending: Omit<ElementoPendienteOperativo, "kind">[];
 };
-const pendingItems = (notifications: OperationalPendingNotifications): OperationalPendingItem[] => [
+const elementosPendientes = (notifications: NotificacionesPendientesOperativas): ElementoPendienteOperativo[] => [
   ...notifications.diagnosisPending.map((item) => ({ ...item, kind: "DIAGNOSIS_PENDING" as const })),
   ...notifications.quotePending.map((item) => ({ ...item, kind: "QUOTE_PENDING" as const })),
 ];
-const emptyPendingNotifications: OperationalPendingNotifications = { total: 0, diagnosisPending: [], quotePending: [] };
+const notificacionesPendientesVacias: NotificacionesPendientesOperativas = { total: 0, diagnosisPending: [], quotePending: [] };
 
 const syncLabels = { error: "Sin conexión", loading: "Sincronizando", synced: "Sincronizado" };
 const roleLabels: Record<CurrentUser["role"], string> = { SUPERADMINISTRADOR: "Superadministrador", ADMINISTRADOR: "Administrador", ASESOR: "Asesor" };
-const mobileLabels: Partial<Record<Route, string>> = { dashboard: "Panel", quotes: "Cotiza." };
+const mobileLabels: Partial<Record<Ruta, string>> = { dashboard: "Panel", quotes: "Cotiza." };
 const orderStatusTones: Record<string, string> = { COTIZACION_PENDIENTE: "red", ESPERA_APROBACION: "amber", ESPERA_REPUESTOS: "blue", EN_REPARACION: "green" };
 
 function getSyncState(isError: boolean, isFetching: boolean) {
@@ -73,11 +73,11 @@ function relativeDate(value: string) {
   return `Hace ${days} día${days === 1 ? "" : "s"}`;
 }
 
-function BellIcon() {
+function IconoCampana() {
   return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9" /><path d="M10 21h4" /></svg>;
 }
 
-function PlateBadge({ plate, compact = false }: Readonly<{ plate: string; compact?: boolean }>) {
+function InsigniaPlaca({ plate, compact = false }: Readonly<{ plate: string; compact?: boolean }>) {
   const normalized = plate.trim().toUpperCase();
   const match = /^([A-Z]{1,3})[- ]?([A-Z0-9]{2,4})$/.exec(normalized);
   const prefix = match?.[1] || normalized.slice(0, 3);
@@ -85,7 +85,7 @@ function PlateBadge({ plate, compact = false }: Readonly<{ plate: string; compac
   return <span className={`plate-badge${compact ? " compact" : ""}`} aria-label={`Placa ${normalized}`} title={`Placa ${normalized}`}><b>{prefix}</b><small>{suffix}</small></span>;
 }
 
-function AccessLayout({
+function DisenoAcceso({
   title,
   lead,
   children,
@@ -121,7 +121,7 @@ function AccessLayout({
   );
 }
 
-function SetupForm({ onComplete }: Readonly<{ onComplete: () => void }>) {
+function FormularioConfiguracion({ onComplete }: Readonly<{ onComplete: () => void }>) {
   const [message, setMessage] = useState<string>();
   const [saving, setSaving] = useState(false);
   async function submit(event: SubmitEvent<HTMLFormElement>) {
@@ -130,7 +130,7 @@ function SetupForm({ onComplete }: Readonly<{ onComplete: () => void }>) {
     setSaving(true);
     setMessage(undefined);
     try {
-      await api("/setup/initial", {
+      await solicitarApi("/setup/initial", {
         method: "POST",
         body: JSON.stringify({
           token: form.get("token"),
@@ -152,12 +152,12 @@ function SetupForm({ onComplete }: Readonly<{ onComplete: () => void }>) {
     }
   }
   return (
-    <AccessLayout
+    <DisenoAcceso
       title="Configuracion inicial"
       lead="Crea la cuenta administradora inicial de PARAUTOS."
     >
       <form onSubmit={submit} className="login-form">
-        <Field label="Token temporal">
+        <Campo label="Token temporal">
           <input
             name="token"
             type="password"
@@ -165,14 +165,14 @@ function SetupForm({ onComplete }: Readonly<{ onComplete: () => void }>) {
             required
             autoComplete="off"
           />
-        </Field>
-        <Field label="Correo configurado">
+        </Campo>
+        <Campo label="Correo configurado">
           <input name="email" type="email" required autoComplete="email" />
-        </Field>
-        <Field label="Nombres y apellidos">
+        </Campo>
+        <Campo label="Nombres y apellidos">
           <input name="names" minLength={3} required autoComplete="name" />
-        </Field>
-        <Field label="Usuario">
+        </Campo>
+        <Campo label="Usuario">
           <input
             name="username"
             minLength={3}
@@ -180,8 +180,8 @@ function SetupForm({ onComplete }: Readonly<{ onComplete: () => void }>) {
             required
             autoComplete="username"
           />
-        </Field>
-        <Field label="Contrasena definitiva">
+        </Campo>
+        <Campo label="Contrasena definitiva">
           <input
             name="password"
             type="password"
@@ -189,7 +189,7 @@ function SetupForm({ onComplete }: Readonly<{ onComplete: () => void }>) {
             required
             autoComplete="new-password"
           />
-        </Field>
+        </Campo>
         {message && (
           <p className="form-error" role="alert">
             {message}
@@ -199,11 +199,11 @@ function SetupForm({ onComplete }: Readonly<{ onComplete: () => void }>) {
           {saving ? "Creando cuenta..." : "Crear administrador"}
         </button>
       </form>
-    </AccessLayout>
+    </DisenoAcceso>
   );
 }
 
-function Field({ label, children }: Readonly<{ label: string; children: ReactNode }>) {
+function Campo({ label, children }: Readonly<{ label: string; children: ReactNode }>) {
   return (
     <label className="form-group">
       <span>{label}</span>
@@ -212,7 +212,7 @@ function Field({ label, children }: Readonly<{ label: string; children: ReactNod
   );
 }
 
-function LoginForm({ onLogin }: Readonly<{ onLogin: (user: CurrentUser) => void }>) {
+function FormularioInicioSesion({ onLogin }: Readonly<{ onLogin: (user: CurrentUser) => void }>) {
   const [message, setMessage] = useState<string>();
   const [saving, setSaving] = useState(false);
   async function submit(event: SubmitEvent<HTMLFormElement>) {
@@ -221,7 +221,7 @@ function LoginForm({ onLogin }: Readonly<{ onLogin: (user: CurrentUser) => void 
     setSaving(true);
     setMessage(undefined);
     try {
-      const result = await api<{ user: CurrentUser }>("/auth/login", {
+      const result = await solicitarApi<{ user: CurrentUser }>("/auth/login", {
         method: "POST",
         body: JSON.stringify({
           identifier: form.get("identifier"),
@@ -240,9 +240,9 @@ function LoginForm({ onLogin }: Readonly<{ onLogin: (user: CurrentUser) => void 
     }
   }
   return (
-    <AccessLayout title="Inicia sesion" lead="Accede al panel principal.">
+    <DisenoAcceso title="Inicia sesion" lead="Accede al panel principal.">
       <form onSubmit={submit} className="login-form">
-        <Field label="Usuario o correo">
+        <Campo label="Usuario o correo">
           <input
             name="identifier"
             minLength={3}
@@ -250,8 +250,8 @@ function LoginForm({ onLogin }: Readonly<{ onLogin: (user: CurrentUser) => void 
             autoComplete="username"
             placeholder="Usuario"
           />
-        </Field>
-        <Field label="Contrasena">
+        </Campo>
+        <Campo label="Contrasena">
           <input
             name="password"
             type="password"
@@ -259,7 +259,7 @@ function LoginForm({ onLogin }: Readonly<{ onLogin: (user: CurrentUser) => void 
             autoComplete="current-password"
             placeholder="Contrasena"
           />
-        </Field>
+        </Campo>
         {message && (
           <p className="form-error" role="alert">
             {message}
@@ -270,12 +270,12 @@ function LoginForm({ onLogin }: Readonly<{ onLogin: (user: CurrentUser) => void 
         </button>
         <a className="tracking-access" href="/seguimiento">Consulta publica de vehiculo</a>
       </form>
-    </AccessLayout>
+    </DisenoAcceso>
   );
 }
 
 const navigation: Array<{
-  route: Route;
+  route: Ruta;
   icon: string;
   label: string;
   admin?: boolean;
@@ -291,7 +291,7 @@ const navigation: Array<{
     { route: "audit", icon: "⌁", label: "Auditoría", admin: true },
     { route: "users", icon: "♙", label: "Usuarios", superadmin: true },
   ];
-const titles: Record<Route, string> = {
+const titles: Record<Ruta, string> = {
   dashboard: "Panel principal",
   new: "Nueva orden",
   orders: "Órdenes",
@@ -300,31 +300,31 @@ const titles: Record<Route, string> = {
     parts: "Repuestos",
     partsDetail: "Detalle de solicitud",
     providers: "Proveedores",
-  reports: "Dashboard y reportes",
+  reports: "PanelPrincipal y reportes",
   audit: "Auditoría",
   users: "Usuarios",
 };
 
-function Dashboard({ user, onLogout }: Readonly<{ user: CurrentUser; onLogout: () => Promise<void> }>) {
+function PanelPrincipal({ user, onLogout }: Readonly<{ user: CurrentUser; onLogout: () => Promise<void> }>) {
   const status = useQuery({
     queryKey: ["session", user.id, "demo-status"],
-    queryFn: ({ signal }) => api<{ enabled: boolean; active: boolean }>("/demo/status", { signal }),
+    queryFn: ({ signal }) => solicitarApi<{ enabled: boolean; active: boolean }>("/demo/status", { signal }),
     enabled: user.role === "SUPERADMINISTRADOR", staleTime: Infinity, retry: false,
   });
   const demoMode = Boolean(status.data?.enabled && status.data.active);
   const scope = useMemo(() => ({ userId: user.id, mode: demoMode ? "demo" as const : "production" as const }), [user.id, demoMode]);
   if (user.role === "SUPERADMINISTRADOR" && !status.data)
     return <main className="loading-screen">{status.isError ? <div role="alert">No fue posible verificar el modo de trabajo. <button className="btn" onClick={() => void status.refetch()}>Reintentar</button></div> : "Cargando PARAUTOS..."}</main>;
-  return <DataScopeContext.Provider value={scope}>
-    <DashboardContent key={demoMode ? "demo" : "production"} user={user} onLogout={onLogout} demoMode={demoMode} demoAvailable={Boolean(status.data?.enabled)} />
-  </DataScopeContext.Provider>;
+  return <ContextoAmbitoDatos.Provider value={scope}>
+    <ContenidoPanel key={demoMode ? "demo" : "production"} user={user} onLogout={onLogout} demoMode={demoMode} demoAvailable={Boolean(status.data?.enabled)} />
+  </ContextoAmbitoDatos.Provider>;
 }
 
-function DashboardContent({ user, onLogout, demoMode, demoAvailable }: Readonly<{
+function ContenidoPanel({ user, onLogout, demoMode, demoAvailable }: Readonly<{
   user: CurrentUser; onLogout: () => Promise<void>; demoMode: boolean; demoAvailable: boolean;
 }>) {
-  const [route, setRoute] = useState<Route>("dashboard");
-  const [dashboardFilter, setDashboardFilter] = useState<string>();
+  const [route, setRuta] = useState<Ruta>("dashboard");
+  const [dashboardFilter, setPanelPrincipalFilter] = useState<string>();
   const [menuOpen, setMenuOpen] = useState(false);
   const [sessionError, setSessionError] = useState<string>();
   const [showPasswordModal, setShowPasswordModal] = useState(false);
@@ -332,11 +332,11 @@ function DashboardContent({ user, onLogout, demoMode, demoAvailable }: Readonly<
     () => localStorage.getItem("parautos-sidebar-mode") === "compact" ? "compact" : "expanded",
   );
 
-  const notificationsQuery = useScopedQuery<OperationalPendingNotifications>("pending-notifications", "/orders/pending-notifications");
-  const operationalPending = notificationsQuery.data ?? emptyPendingNotifications;
+  const notificationsQuery = usarConsultaContextual<NotificacionesPendientesOperativas>("pending-notifications", "/orders/pending-notifications");
+  const operationalPending = notificationsQuery.data ?? notificacionesPendientesVacias;
   const [reminderOpen, setReminderOpen] = useState(false);
   const [selectedOrderId, setSelectedOrderId] = useState<number>();
-  const [selectedOrderTab, setSelectedOrderTab] = useState<DetailTab>();
+  const [selectedOrderTab, setSelectedOrderTab] = useState<PestanaDetalle>();
   const [selectedPartsRequestId, setSelectedPartsRequestId] = useState<number>();
   const syncState = getSyncState(notificationsQuery.isError, notificationsQuery.isFetching);
   const [mobileNavHidden, setMobileNavHidden] = useState(false);
@@ -363,20 +363,20 @@ function DashboardContent({ user, onLogout, demoMode, demoAvailable }: Readonly<
   }, [route]);
   const isAdministrator = user.role === "ADMINISTRADOR" || user.role === "SUPERADMINISTRADOR";
 
-  const toggleDemoMode = async () => { await api(`/demo/${demoMode ? "exit" : "enter"}`, { method: "POST" }); window.location.reload(); };
+  const toggleDemoMode = async () => { await solicitarApi(`/demo/${demoMode ? "exit" : "enter"}`, { method: "POST" }); window.location.reload(); };
   const allowed = navigation.filter(
     (item) => (!item.admin || isAdministrator) && (!item.superadmin || user.role === "SUPERADMINISTRADOR"),
   );
-  const changeRoute = (next: Route) => {
+  const changeRuta = (next: Ruta) => {
     setMobileNavHidden(false);
-    setRoute(next);
+    setRuta(next);
     setMenuOpen(false);
   };
-  const openPending = (item: OperationalPendingItem) => {
+  const openPending = (item: ElementoPendienteOperativo) => {
     setSelectedOrderId(item.id);
     setSelectedOrderTab(item.kind === "DIAGNOSIS_PENDING" ? "reception" : "quotes");
     setReminderOpen(false);
-    changeRoute("orderDetail");
+    changeRuta("orderDetail");
   };
   useEffect(() => {
     localStorage.setItem("parautos-sidebar-mode", sidebarMode);
@@ -418,7 +418,7 @@ function DashboardContent({ user, onLogout, demoMode, demoAvailable }: Readonly<
     }
 
     try {
-      await api("/users/me/password", {
+      await solicitarApi("/users/me/password", {
         method: "PUT",
         body: JSON.stringify({ currentPassword, newPassword }),
       });
@@ -448,7 +448,7 @@ function DashboardContent({ user, onLogout, demoMode, demoAvailable }: Readonly<
               key={item.route}
               className={route === item.route ? "active" : ""}
               title={item.label}
-              onClick={() => changeRoute(item.route)}
+              onClick={() => changeRuta(item.route)}
             >
               <b>{item.icon}</b>
               <span>{item.label}</span>
@@ -504,23 +504,23 @@ function DashboardContent({ user, onLogout, demoMode, demoAvailable }: Readonly<
           </div>
           <div className="top-actions">
             {user.role === "SUPERADMINISTRADOR" && demoAvailable && <button className={`demo-mode-toggle${demoMode ? " active" : ""}`} onClick={() => void toggleDemoMode()}>{demoMode ? "Salir de demo" : "Modo demo"}</button>}
-            <NotificationCenter notifications={operationalPending} onOpen={openPending} />
-            <ProfileDropdown user={user} onLogout={() => onLogout().catch(() => setSessionError("No fue posible cerrar la sesión. Verifique la conexión e inténtelo nuevamente."))} onChangePassword={() => setShowPasswordModal(true)} />
+            <CentroNotificaciones notifications={operationalPending} onOpen={openPending} />
+            <MenuPerfil user={user} onLogout={() => onLogout().catch(() => setSessionError("No fue posible cerrar la sesión. Verifique la conexión e inténtelo nuevamente."))} onChangePassword={() => setShowPasswordModal(true)} />
           </div>
         </header>
         {demoMode && <output className="demo-mode-banner">Modo demostración · datos ficticios aislados</output>}
         <section className="app-content">
           {sessionError && <p className="form-error" role="alert">{sessionError}</p>}
-          <DashboardRoute route={route} user={user} demoMode={demoMode} dashboardFilter={dashboardFilter}
+          <RutaPanel route={route} user={user} demoMode={demoMode} dashboardFilter={dashboardFilter}
             selectedOrderId={selectedOrderId} selectedOrderTab={selectedOrderTab} selectedPartsRequestId={selectedPartsRequestId}
-            operationalPending={operationalPending} openPending={openPending} changeRoute={changeRoute}
-            onMetricFilter={(status) => { setDashboardFilter(status); changeRoute("orders"); }}
-            onOpenOrder={(id, tab) => { setSelectedOrderId(id); setSelectedOrderTab(tab); changeRoute("orderDetail"); }} onOpenPartsRequest={(id) => { setSelectedPartsRequestId(id); changeRoute("partsDetail"); }} />
+            operationalPending={operationalPending} openPending={openPending} changeRuta={changeRuta}
+            onMetricaFilter={(status) => { setPanelPrincipalFilter(status); changeRuta("orders"); }}
+            onOpenOrder={(id, tab) => { setSelectedOrderId(id); setSelectedOrderTab(tab); changeRuta("orderDetail"); }} onOpenPartsRequest={(id) => { setSelectedPartsRequestId(id); changeRuta("partsDetail"); }} />
         </section>
       </main>
       <nav aria-label="Navegación principal móvil" className={`mobile-nav${mobileNavHidden ? " hidden" : ""}${user.role === "SUPERADMINISTRADOR" && demoAvailable ? " has-demo-toggle" : ""}`}>
         {allowed.slice(0, 4).map((item) => (
-          <button type="button" key={item.route} aria-label={item.label} aria-current={route === item.route ? "page" : undefined} className={route === item.route ? "active" : ""} onClick={() => changeRoute(item.route)}>
+          <button type="button" key={item.route} aria-label={item.label} aria-current={route === item.route ? "page" : undefined} className={route === item.route ? "active" : ""} onClick={() => changeRuta(item.route)}>
             <b aria-hidden="true">{item.icon}</b><span>{mobileLabels[item.route] ?? item.label}</span>
           </button>
         ))}
@@ -530,7 +530,7 @@ function DashboardContent({ user, onLogout, demoMode, demoAvailable }: Readonly<
           </button>
         )}
       </nav>
-      {reminderOpen && <OperationalReminder notifications={operationalPending} onClose={() => setReminderOpen(false)} onView={() => { setReminderOpen(false); changeRoute("dashboard"); }} />}
+      {reminderOpen && <RecordatorioOperativo notifications={operationalPending} onClose={() => setReminderOpen(false)} onView={() => { setReminderOpen(false); changeRuta("dashboard"); }} />}
       {showPasswordModal && (
         <div className="modal-overlay" onClick={() => setShowPasswordModal(false)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') setShowPasswordModal(false); }} role="button" tabIndex={0} aria-label="Cerrar ventana">
           <div className="modal-content card" onClick={(event) => event.stopPropagation()} style={{ maxWidth: 400, width: "100%" }}>
@@ -600,17 +600,17 @@ function DashboardContent({ user, onLogout, demoMode, demoAvailable }: Readonly<
   );
 }
 
-function NotificationCenter({ notifications, onOpen }: Readonly<{ notifications: OperationalPendingNotifications; onOpen: (item: OperationalPendingItem) => void }>) {
+function CentroNotificaciones({ notifications, onOpen }: Readonly<{ notifications: NotificacionesPendientesOperativas; onOpen: (item: ElementoPendienteOperativo) => void }>) {
   const [open, setOpen] = useState(false);
   return <div className="notification-center">
     <button className="bell" title="Pendientes operativos" aria-label={`${notifications.total} pendientes operativos`} aria-expanded={open} onClick={() => setOpen((value) => !value)}>
-      <BellIcon />{notifications.total > 0 && <b>{notifications.total > 99 ? "99+" : notifications.total}</b>}
+      <IconoCampana />{notifications.total > 0 && <b>{notifications.total > 99 ? "99+" : notifications.total}</b>}
     </button>
-    {open && <OperationalNotificationsPanel notifications={notifications} onClose={() => setOpen(false)} onOpen={(item) => { setOpen(false); onOpen(item); }} />}
+    {open && <PanelNotificacionesOperativas notifications={notifications} onClose={() => setOpen(false)} onOpen={(item) => { setOpen(false); onOpen(item); }} />}
   </div>;
 }
 
-function ProfileDropdown({ user, onLogout, onChangePassword }: Readonly<{ user: CurrentUser; onLogout: () => Promise<void>; onChangePassword: () => void }>) {
+function MenuPerfil({ user, onLogout, onChangePassword }: Readonly<{ user: CurrentUser; onLogout: () => Promise<void>; onChangePassword: () => void }>) {
   const [open, setOpen] = useState(false);
   const container = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -638,63 +638,63 @@ function ProfileDropdown({ user, onLogout, onChangePassword }: Readonly<{ user: 
   </div>;
 }
 
-type DashboardRouteProps = Readonly<{
-  route: Route;
+type PropiedadesRutaPanel = Readonly<{
+  route: Ruta;
   user: CurrentUser;
   demoMode: boolean;
   dashboardFilter?: string;
   selectedOrderId?: number;
-  selectedOrderTab?: DetailTab;
+  selectedOrderTab?: PestanaDetalle;
   selectedPartsRequestId?: number;
-  operationalPending: OperationalPendingNotifications;
-  openPending: (item: OperationalPendingItem) => void;
-  changeRoute: (route: Route) => void;
-  onMetricFilter: (status: string) => void;
-  onOpenOrder: (id: number, tab?: DetailTab) => void;
+  operationalPending: NotificacionesPendientesOperativas;
+  openPending: (item: ElementoPendienteOperativo) => void;
+  changeRuta: (route: Ruta) => void;
+  onMetricaFilter: (status: string) => void;
+  onOpenOrder: (id: number, tab?: PestanaDetalle) => void;
   onOpenPartsRequest: (id: number) => void;
 }>;
 
-function DashboardRoute({ route, user, demoMode, dashboardFilter, selectedOrderId, selectedOrderTab, selectedPartsRequestId, operationalPending, openPending, changeRoute, onMetricFilter, onOpenOrder, onOpenPartsRequest }: DashboardRouteProps) {
+function RutaPanel({ route, user, demoMode, dashboardFilter, selectedOrderId, selectedOrderTab, selectedPartsRequestId, operationalPending, openPending, changeRuta, onMetricaFilter, onOpenOrder, onOpenPartsRequest }: PropiedadesRutaPanel) {
   switch (route) {
     case "dashboard": return (
-      <DashboardHome
+      <InicioPanel
         user={user}
-        onNew={() => changeRoute("new")}
-        onOrders={() => changeRoute("orders")}
+        onNew={() => changeRuta("new")}
+        onOrders={() => changeRuta("orders")}
         operationalPending={operationalPending}
         onOpenPending={openPending}
-        onMetricFilter={onMetricFilter}
+        onMetricaFilter={onMetricaFilter}
       />
     );
     case "new": return (
-      <NewOrder key={`${demoMode}:${user.id}`} draftScope={`${demoMode ? "demo" : "production"}:${user.id}`} onCreated={() => changeRoute("orders")} advisorName={user.names} />
+      <NuevaOrden key={`${demoMode}:${user.id}`} draftScope={`${demoMode ? "demo" : "production"}:${user.id}`} onCreated={() => changeRuta("orders")} advisorName={user.names} />
     );
     case "orders": return (
-      <OrdersView onNew={() => changeRoute("new")} onOpen={(orderId) => onOpenOrder(orderId)} initialStatus={dashboardFilter} />
+      <VistaOrdenes onNew={() => changeRuta("new")} onOpen={(orderId) => onOpenOrder(orderId)} initialStatus={dashboardFilter} />
     );
     case "orderDetail":
-      if (!selectedOrderId) return <ModulePlaceholder route={route} />;
+      if (!selectedOrderId) return <MarcadorModulo route={route} />;
       return (
-        <Suspense fallback={<div className="empty">Cargando detalle de orden...</div>}><OrderDetail orderId={selectedOrderId} initialTab={selectedOrderTab} onBack={() => changeRoute("orders")} isSuperadmin={user.role === "SUPERADMINISTRADOR"} /></Suspense>
+        <Suspense fallback={<div className="empty">Cargando detalle de orden...</div>}><DetalleOrden orderId={selectedOrderId} initialTab={selectedOrderTab} onBack={() => changeRuta("orders")} isSuperadmin={user.role === "SUPERADMINISTRADOR"} /></Suspense>
       );
-    case "parts": return <Suspense fallback={<div className="empty">Cargando solicitudes...</div>}><PartsRequestsView onOpen={onOpenPartsRequest} /></Suspense>;
-    case "partsDetail": return selectedPartsRequestId ? <Suspense fallback={<div className="empty">Cargando solicitud...</div>}><PartsRequestDetail requestId={selectedPartsRequestId} onBack={() => changeRoute("parts")} /></Suspense> : <ModulePlaceholder route={route} />;
-    case "providers": return <Suspense fallback={<div className="empty">Cargando proveedores...</div>}><ProvidersView /></Suspense>;
-    case "quotes": return <QuotesView onOpen={(orderId) => onOpenOrder(orderId, "quotes")} isSuperadmin={user.role === "SUPERADMINISTRADOR"} />;
+    case "parts": return <Suspense fallback={<div className="empty">Cargando solicitudes...</div>}><VistaSolicitudesRepuestos onOpen={onOpenPartsRequest} /></Suspense>;
+    case "partsDetail": return selectedPartsRequestId ? <Suspense fallback={<div className="empty">Cargando solicitud...</div>}><DetalleSolicitudRepuestos idSolicitud={selectedPartsRequestId} onBack={() => changeRuta("parts")} /></Suspense> : <MarcadorModulo route={route} />;
+    case "providers": return <Suspense fallback={<div className="empty">Cargando proveedores...</div>}><VistaProveedores /></Suspense>;
+    case "quotes": return <VistaCotizaciones onOpen={(orderId) => onOpenOrder(orderId, "quotes")} isSuperadmin={user.role === "SUPERADMINISTRADOR"} />;
     case "audit": return (
-      <Suspense fallback={<div className="empty">Cargando auditoría...</div>}><AuditView /></Suspense>
+      <Suspense fallback={<div className="empty">Cargando auditoría...</div>}><VistaAuditoria /></Suspense>
     );
     case "users": return (
-      <Suspense fallback={<div className="empty">Cargando usuarios...</div>}><UsersView currentUserId={user.id} /></Suspense>
+      <Suspense fallback={<div className="empty">Cargando usuarios...</div>}><VistaUsuarios idUsuarioActual={user.id} /></Suspense>
     );
     case "reports": return (
-      <Suspense fallback={<div className="empty">Cargando reportes...</div>}><ReportsView /></Suspense>
+      <Suspense fallback={<div className="empty">Cargando reportes...</div>}><VistaReportes /></Suspense>
     );
   }
 }
 
-function OperationalNotificationsPanel({ notifications, onClose, onOpen }: Readonly<{ notifications: OperationalPendingNotifications; onClose: () => void; onOpen: (item: OperationalPendingItem) => void }>) {
-  const items = pendingItems(notifications);
+function PanelNotificacionesOperativas({ notifications, onClose, onOpen }: Readonly<{ notifications: NotificacionesPendientesOperativas; onClose: () => void; onOpen: (item: ElementoPendienteOperativo) => void }>) {
+  const items = elementosPendientes(notifications);
   const closeButton = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     const trigger = document.activeElement;
@@ -709,7 +709,7 @@ function OperationalNotificationsPanel({ notifications, onClose, onOpen }: Reado
   </dialog>;
 }
 
-function OperationalReminder({ notifications, onClose, onView }: Readonly<{ notifications: OperationalPendingNotifications; onClose: () => void; onView: () => void }>) {
+function RecordatorioOperativo({ notifications, onClose, onView }: Readonly<{ notifications: NotificacionesPendientesOperativas; onClose: () => void; onView: () => void }>) {
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const element = dialog.current;
@@ -718,10 +718,10 @@ function OperationalReminder({ notifications, onClose, onView }: Readonly<{ noti
   }, []);
   const diagnosisCount = notifications.diagnosisCount ?? notifications.diagnosisPending.length;
   const quoteCount = notifications.quoteCount ?? notifications.quotePending.length;
-  return <dialog ref={dialog} className="operational-reminder" aria-labelledby="operational-reminder-title" onCancel={onClose}><span className="reminder-icon" aria-hidden="true"><BellIcon /></span><h2 id="operational-reminder-title">Tienes {notifications.total} pendiente{notifications.total === 1 ? "" : "s"} por atender</h2><p>{diagnosisCount} diagnóstico{diagnosisCount === 1 ? "" : "s"} por subir y {quoteCount} cotización{quoteCount === 1 ? "" : "es"} por crear.</p><div><button className="btn" type="button" onClick={onClose}>Continuar trabajando</button><button className="btn primary" type="button" onClick={onView}>Ver pendientes</button></div></dialog>;
+  return <dialog ref={dialog} className="operational-reminder" aria-labelledby="operational-reminder-title" onCancel={onClose}><span className="reminder-icon" aria-hidden="true"><IconoCampana /></span><h2 id="operational-reminder-title">Tienes {notifications.total} pendiente{notifications.total === 1 ? "" : "s"} por atender</h2><p>{diagnosisCount} diagnóstico{diagnosisCount === 1 ? "" : "s"} por subir y {quoteCount} cotización{quoteCount === 1 ? "" : "es"} por crear.</p><div><button className="btn" type="button" onClick={onClose}>Continuar trabajando</button><button className="btn primary" type="button" onClick={onView}>Ver pendientes</button></div></dialog>;
 }
 
-const getGreeting = () => {
+const obtenerSaludo = () => {
   const hour = new Date().getHours();
   if (hour >= 0 && hour < 4) return "Buena madrugada";
   if (hour >= 4 && hour < 12) return "Buenos días";
@@ -729,23 +729,23 @@ const getGreeting = () => {
   return "Buenas noches";
 };
 
-function DashboardHome({
+function InicioPanel({
   user,
   onNew,
   onOrders,
   operationalPending,
   onOpenPending,
-  onMetricFilter,
+  onMetricaFilter,
 }: Readonly<{
   user: CurrentUser;
   onNew: () => void;
   onOrders: () => void;
-  operationalPending: OperationalPendingNotifications;
-  onOpenPending: (item: OperationalPendingItem) => void;
-  onMetricFilter: (status: string) => void;
+  operationalPending: NotificacionesPendientesOperativas;
+  onOpenPending: (item: ElementoPendienteOperativo) => void;
+  onMetricaFilter: (status: string) => void;
 }>) {
-  const ordersQuery = useScopedQuery<{ orders: OrderRow[]; counts: Record<string, number> }>("orders", "/orders/recent");
-  const summaryQuery = useScopedQuery<{ pendingClaims: number }>("navigation-summary", "/orders/navigation-summary");
+  const ordersQuery = usarConsultaContextual<{ orders: FilaOrden[]; counts: Record<string, number> }>("orders", "/orders/recent");
+  const summaryQuery = usarConsultaContextual<{ pendingClaims: number }>("navigation-summary", "/orders/navigation-summary");
   const orders = ordersQuery.data?.orders;
   const pendingClaims = summaryQuery.data?.pendingClaims ?? 0;
   const loadError = ordersQuery.isError || summaryQuery.isError;
@@ -758,13 +758,13 @@ function DashboardHome({
     LISTA_PARA_ENTREGA: { label: "Lista para entrega", tone: "ready" },
   };
   const distribution = Object.entries(statusMeta);
-  const pending = pendingItems(operationalPending);
-  const [greeting, setGreeting] = useState(getGreeting());
+  const pending = elementosPendientes(operationalPending);
+  const [greeting, setGreeting] = useState(obtenerSaludo());
   const firstName = user.names.split(" ")[0];
 
   useEffect(() => {
     const interval = setInterval(() => {
-      setGreeting(getGreeting());
+      setGreeting(obtenerSaludo());
     }, 60_000);
     return () => clearInterval(interval);
   }, []);
@@ -781,10 +781,10 @@ function DashboardHome({
         </button>
       </div>
       <div className="metrics">
-        <Metric label="Cotizaciones pendientes" tone="red" value={count("COTIZACION_PENDIENTE")} emptyLabel="Sin cotizaciones pendientes" onClick={() => onMetricFilter("COTIZACION_PENDIENTE")} />
-        <Metric label="Pendientes de aprobación" tone="amber" value={count("ESPERA_APROBACION")} emptyLabel="Sin aprobaciones por atender" onClick={() => onMetricFilter("ESPERA_APROBACION")} />
-        <Metric label="Espera de repuestos" tone="blue" value={count("ESPERA_REPUESTOS")} emptyLabel="Sin repuestos pendientes" onClick={() => onMetricFilter("ESPERA_REPUESTOS")} />
-        <Metric label="En reparación" tone="green" value={count("EN_REPARACION")} emptyLabel="Sin vehículos en reparación" onClick={() => onMetricFilter("EN_REPARACION")} />
+        <Metrica label="Cotizaciones pendientes" tone="red" value={count("COTIZACION_PENDIENTE")} emptyLabel="Sin cotizaciones pendientes" onClick={() => onMetricaFilter("COTIZACION_PENDIENTE")} />
+        <Metrica label="Pendientes de aprobación" tone="amber" value={count("ESPERA_APROBACION")} emptyLabel="Sin aprobaciones por atender" onClick={() => onMetricaFilter("ESPERA_APROBACION")} />
+        <Metrica label="Espera de repuestos" tone="blue" value={count("ESPERA_REPUESTOS")} emptyLabel="Sin repuestos pendientes" onClick={() => onMetricaFilter("ESPERA_REPUESTOS")} />
+        <Metrica label="En reparación" tone="green" value={count("EN_REPARACION")} emptyLabel="Sin vehículos en reparación" onClick={() => onMetricaFilter("EN_REPARACION")} />
       </div>
       {pendingClaims > 0 && (
         <button className="dashboard-alert" onClick={onOrders}>
@@ -810,7 +810,7 @@ function DashboardHome({
                 const meta = statusMeta[order.status] || { label: order.status, tone: "neutral" };
                 return (
                   <button key={order.id} className={`dashboard-priority ${meta.tone}`} onClick={onOrders}>
-                    <PlateBadge plate={order.plate} compact />
+                    <InsigniaPlaca plate={order.plate} compact />
                     <div>
                       <strong>{order.brand} {order.model} · {order.color}</strong>
                       <small>{order.plate} · {order.orderNumber} · {order.client} · {relativeDate(order.createdAt)}</small>
@@ -849,7 +849,7 @@ function DashboardHome({
     </>
   );
 }
-function Metric({
+function Metrica({
   label,
   tone,
   value,
@@ -869,7 +869,7 @@ function Metric({
       : <article className={`card metric ${tone}`}>{content}</article>
   );
 }
-function ModulePlaceholder({ route }: Readonly<{ route: Route }>) {
+function MarcadorModulo({ route }: Readonly<{ route: Ruta }>) {
   return (
     <>
       <div className="page-head">
@@ -890,7 +890,7 @@ function ModulePlaceholder({ route }: Readonly<{ route: Route }>) {
   );
 }
 
-type OrderRow = {
+type FilaOrden = {
   id: number;
   orderNumber: string;
   status: string;
@@ -908,10 +908,10 @@ const ageLabels: Record<string, string> = { RECENT: "0–2 días", ATTENTION: "3
 const daysOld = (date: string) => Math.floor((new Date().setHours(0, 0, 0, 0) - new Date(date).setHours(0, 0, 0, 0)) / 86_400_000);
 
 
-function QuotesView({ onOpen, isSuperadmin = false }: Readonly<{ onOpen: (orderId: number) => void; isSuperadmin?: boolean }>) {
+function VistaCotizaciones({ onOpen, isSuperadmin = false }: Readonly<{ onOpen: (orderId: number) => void; isSuperadmin?: boolean }>) {
   const [search, setSearch] = useState(""); const [stage, setStage] = useState(""); const [modality, setModality] = useState(""); const [age, setAge] = useState(""); const [from, setFrom] = useState(""); const [to, setTo] = useState("");
-  const paging = usePagination({ search, status: stage, modality, age, from, to, view: "quotes" });
-  const ordersQuery = useScopedQuery<{ orders: OrderRow[]; pagination: PageInfo; counts: Record<string, number>; overdue: number }>("orders", `/orders?${paging.params}`);
+  const paging = usarPaginacion({ search, status: stage, modality, age, from, to, view: "quotes" });
+  const ordersQuery = usarConsultaContextual<{ orders: FilaOrden[]; pagination: InformacionPagina; counts: Record<string, number>; estaVencido: number }>("orders", `/orders?${paging.params}`);
   const orders = ordersQuery.data?.orders;
   const loadError = ordersQuery.error?.message;
   const visible = orders ?? [];
@@ -927,7 +927,7 @@ function QuotesView({ onOpen, isSuperadmin = false }: Readonly<{ onOpen: (orderI
       <button className={stage === "" ? "active" : ""} onClick={() => setStage("")}><small>Casos por atender</small><strong>{(counts.COTIZACION_PENDIENTE ?? 0) + (counts.ESPERA_APROBACION ?? 0)}</strong></button>
       <button className={stage === "COTIZACION_PENDIENTE" ? "active amber" : "amber"} onClick={() => setStage("COTIZACION_PENDIENTE")}><small>Por cotizar</small><strong>{counts.COTIZACION_PENDIENTE ?? 0}</strong></button>
       <button className={stage === "ESPERA_APROBACION" ? "active blue" : "blue"} onClick={() => setStage("ESPERA_APROBACION")}><small>En aprobación</small><strong>{counts.ESPERA_APROBACION ?? 0}</strong></button>
-      <article><small>Más de 5 días</small><strong>{ordersQuery.data?.overdue ?? 0}</strong></article>
+      <article><small>Más de 5 días</small><strong>{ordersQuery.data?.estaVencido ?? 0}</strong></article>
     </div>
     <section className="card quote-inbox">
       <div className="quote-inbox-toolbar">
@@ -940,19 +940,19 @@ function QuotesView({ onOpen, isSuperadmin = false }: Readonly<{ onOpen: (orderI
         <label className="quote-inbox-search">Buscar<input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Orden, placa, cliente o vehículo" /></label>
       </div>
       {filterChips.length > 0 && <div className="quote-inbox-resultbar"><div>{filterChips.map((item) => <span key={item}>{item}</span>)}</div><button onClick={clear}>Limpiar filtros</button></div>}
-      <Pagination controls={paging} info={ordersQuery.data?.pagination} busy={ordersQuery.isFetching} />
-      <QuoteResults orders={orders} visible={visible} loadError={loadError} onOpen={onOpen} />
-    </section><IndependentQuotesView isSuperadmin={isSuperadmin} />
+      <Paginacion controls={paging} info={ordersQuery.data?.pagination} busy={ordersQuery.isFetching} />
+      <ResultadosCotizaciones orders={orders} visible={visible} loadError={loadError} onOpen={onOpen} />
+    </section><VistaCotizacionesIndependientes isSuperadmin={isSuperadmin} />
   </>;
 }
 
-function QuoteResults({ orders, visible, loadError, onOpen }: Readonly<{ orders?: OrderRow[]; visible: OrderRow[]; loadError?: string; onOpen: (id: number) => void }>) {
+function ResultadosCotizaciones({ orders, visible, loadError, onOpen }: Readonly<{ orders?: FilaOrden[]; visible: FilaOrden[]; loadError?: string; onOpen: (id: number) => void }>) {
   if (!orders) return <div className="empty" role={loadError ? "alert" : "status"}>{loadError || "Cargando cotizaciones..."}</div>;
   if (!visible.length) return <div className="empty">No hay cotizaciones pendientes con estos filtros.</div>;
   return <>
     <div className="quote-inbox-head"><span aria-hidden="true" /><span>Vehículo y caso</span><span>Modalidad</span><span>Estado</span><span>Acción</span></div>
     <div className="quote-inbox-list">{visible.map((order) => <button className="quote-case" key={order.id} onClick={() => onOpen(order.id)}>
-      <PlateBadge plate={order.plate} />
+      <InsigniaPlaca plate={order.plate} />
       <div className="quote-case-summary"><strong>{order.brand} {order.model}</strong><small>{order.orderNumber} · {order.client} · Hace {daysOld(order.createdAt)} día(s)</small></div>
       <span className="quote-case-modality">{order.modality.replaceAll("_", " ")}</span>
       <b className={`status quote-case-status ${order.status === "COTIZACION_PENDIENTE" ? "amber" : "blue"}`}>{quoteLabels[order.status]}</b>
@@ -960,13 +960,13 @@ function QuoteResults({ orders, visible, loadError, onOpen }: Readonly<{ orders?
     </button>)}</div>
   </>;
 }
-function OrdersView({ onNew, onOpen, initialStatus }: Readonly<{ onNew: () => void; onOpen: (orderId: number) => void; initialStatus?: string }>) {
+function VistaOrdenes({ onNew, onOpen, initialStatus }: Readonly<{ onNew: () => void; onOpen: (orderId: number) => void; initialStatus?: string }>) {
   const [filter, setFilter] = useState("");
   const [status, setStatus] = useState(initialStatus ?? "ALL");
   const [modality, setModality] = useState("ALL");
   const [onlyPendingClaim, setOnlyPendingClaim] = useState(false);
-  const paging = usePagination({ search: filter, status, modality, pendingClaim: String(onlyPendingClaim) });
-  const ordersQuery = useScopedQuery<{ orders: OrderRow[]; pagination: PageInfo; total: number }>("orders", `/orders?${paging.params}`);
+  const paging = usarPaginacion({ search: filter, status, modality, pendingClaim: String(onlyPendingClaim) });
+  const ordersQuery = usarConsultaContextual<{ orders: FilaOrden[]; pagination: InformacionPagina; total: number }>("orders", `/orders?${paging.params}`);
   const orders = ordersQuery.data?.orders;
   const loadError = ordersQuery.error?.message;
   const visible = orders ?? [];
@@ -1017,7 +1017,7 @@ function OrdersView({ onNew, onOpen, initialStatus }: Readonly<{ onNew: () => vo
         </label>
       </div>
       <section className="card order-list">
-        <Pagination controls={paging} info={ordersQuery.data?.pagination} busy={ordersQuery.isFetching} />
+        <Paginacion controls={paging} info={ordersQuery.data?.pagination} busy={ordersQuery.isFetching} />
         {!orders && (
           <div className="empty" role={loadError ? "alert" : "status"}>{loadError || "Cargando órdenes..."}</div>
         )}
@@ -1027,7 +1027,7 @@ function OrdersView({ onNew, onOpen, initialStatus }: Readonly<{ onNew: () => vo
         {orders && visible.length > 0 && (
           <><div className="order-column-headings" aria-hidden="true"><span>Placa</span><span>Vehículo y orden</span><span>Cliente y modalidad</span><span>Estado y acción</span></div>{visible.map((order) => (
             <button className="order-row" key={order.id} onClick={() => onOpen(order.id)}>
-              <PlateBadge plate={order.plate} />
+              <InsigniaPlaca plate={order.plate} />
               <div>
                 <strong>
                   {order.brand} {order.model} · {order.color}
@@ -1050,11 +1050,11 @@ function OrdersView({ onNew, onOpen, initialStatus }: Readonly<{ onNew: () => vo
     </>
   );
 }
-type ManagedPart = { id: number; orderId: number; orderNumber: string; plate: string; brand: string; model: string; claimNumber?: string; description: string; quantity: number; receivedQuantity: number; partialReceived: boolean; fullyReceived: boolean; partiallyReceived: boolean; freightRequested: boolean; managementStatus: "POR_GESTIONAR" | "PEDIDO" | "EN_TALLER"; quality: "ORIGINAL" | "ALTERNATIVO"; partCode?: string; expectedDate?: string; providerId?: number | null; providerName?: string; providerContact?: string; providerEmail?: string; providerPhone?: string; notes?: string };
-const overdue = (part: ManagedPart) => !part.fullyReceived && Boolean(part.expectedDate) && new Date(`${part.expectedDate}T00:00:00`) < new Date(new Date().toDateString());
-function partTone(part: ManagedPart) {
+type RepuestoGestionado = { id: number; orderId: number; orderNumber: string; plate: string; brand: string; model: string; claimNumber?: string; description: string; quantity: number; receivedQuantity: number; partialReceived: boolean; fullyReceived: boolean; partiallyReceived: boolean; freightRequested: boolean; managementStatus: "POR_GESTIONAR" | "PEDIDO" | "EN_TALLER"; quality: "ORIGINAL" | "ALTERNATIVO"; partCode?: string; expectedDate?: string; providerId?: number | null; providerName?: string; providerContact?: string; providerEmail?: string; providerPhone?: string; notes?: string };
+const estaVencido = (part: RepuestoGestionado) => !part.fullyReceived && Boolean(part.expectedDate) && new Date(`${part.expectedDate}T00:00:00`) < new Date(new Date().toDateString());
+function tonoRepuesto(part: RepuestoGestionado) {
   if (part.fullyReceived) return "green";
-  if (overdue(part)) return "red";
+  if (estaVencido(part)) return "red";
   return part.partiallyReceived ? "blue" : "amber";
 }
 function expectedDateLabel(date?: string) {
@@ -1062,19 +1062,19 @@ function expectedDateLabel(date?: string) {
   const formatted = new Date(`${date}T00:00:00`).toLocaleDateString("es-PE");
   return `ETA ${formatted}`;
 }
-function PartsGlobalWorkbench({ onOpenOrder }: Readonly<{ onOpenOrder: (orderId: number) => void }>) {
+function PanelGlobalRepuestos({ onOpenOrder }: Readonly<{ onOpenOrder: (orderId: number) => void }>) {
   const [search, setSearch] = useState(""); const [status, setStatus] = useState(""); const [provider, setProvider] = useState(""); const [urgency, setUrgency] = useState(""); const [quality, setQuality] = useState("");
-  const paging = usePagination({ search, status, provider, age: urgency, quality });
-  const partsQuery = useScopedQuery<{ parts: ManagedPart[]; pagination: PageInfo; metrics: Record<string, number>; providerOptions: { id: number; name: string }[] }>("orders", `/orders/parts/workbench?${paging.params}`);
+  const paging = usarPaginacion({ search, status, provider, age: urgency, quality });
+  const partsQuery = usarConsultaContextual<{ parts: RepuestoGestionado[]; pagination: InformacionPagina; metrics: Record<string, number>; providerOptions: { id: number; name: string }[] }>("orders", `/orders/parts/workbench?${paging.params}`);
   const parts = partsQuery.data?.parts;
   const all = parts ?? [];
-  const displayStatus = (part: ManagedPart) => part.fullyReceived ? "RECIBIDO" : part.managementStatus;
-  const statusLabel = (part: ManagedPart) => ({ POR_GESTIONAR: "Por gestionar", PEDIDO: "Pedido", EN_TALLER: "En taller", RECIBIDO: "Recibido" }[displayStatus(part)] || displayStatus(part));
+  const mostrarEstado = (part: RepuestoGestionado) => part.fullyReceived ? "RECIBIDO" : part.managementStatus;
+  const etiquetaEstado = (part: RepuestoGestionado) => ({ POR_GESTIONAR: "Por gestionar", PEDIDO: "Pedido", EN_TALLER: "En taller", RECIBIDO: "Recibido" }[mostrarEstado(part)] || mostrarEstado(part));
   const visible = all;
   const providerOptions = (partsQuery.data?.providerOptions ?? []).map((p) => [String(p.id), p.name]);
   const clearFilters = () => { setSearch(""); setStatus(""); setProvider(""); setUrgency(""); setQuality(""); }; const activeFilters = Boolean(search || status || provider || urgency || quality);
   const metrics = [
-    ["Vencidos", partsQuery.data?.metrics.overdue ?? 0, "overdue"],
+    ["Vencidos", partsQuery.data?.metrics.estaVencido ?? 0, "estaVencido"],
     ["Pedidos", partsQuery.data?.metrics.ordered ?? 0, "ordered"],
     ["Sin proveedor", partsQuery.data?.metrics.unassigned ?? 0, "unassigned"],
     ["Recibidos", partsQuery.data?.metrics.received ?? 0, "received"],
@@ -1084,23 +1084,23 @@ function PartsGlobalWorkbench({ onOpenOrder }: Readonly<{ onOpenOrder: (orderId:
     <div className="global-parts-metrics" aria-label="Indicadores de repuestos">{metrics.map(([label, count, tone]) => <article className={`card ${tone}`} key={label as string}><small>{label}</small><strong>{count}</strong></article>)}</div>
     <section className="card global-parts-panel"><div className="global-parts-filters"><div className="global-parts-filter-group"><label>Estado<select value={status} onChange={(event) => setStatus(event.target.value)}><option value="">Todos</option><option value="POR_GESTIONAR">Por gestionar</option><option value="PEDIDO">Pedido</option><option value="RECIBIDO">Recibido</option><option value="EN_TALLER">En taller</option></select></label><label>Urgencia<select value={urgency} onChange={(event) => setUrgency(event.target.value)}><option value="">Todas</option><option value="OVERDUE">Vencido</option><option value="NEXT_3">Próximos 3 días</option><option value="NO_DATE">Sin fecha</option></select></label><label>Proveedor<select value={provider} onChange={(event) => setProvider(event.target.value)}><option value="">Todos</option><option value="NO_PROVIDER">Sin proveedor</option>{providerOptions.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></label><label>Calidad<select value={quality} onChange={(event) => setQuality(event.target.value)}><option value="">Todas</option><option value="ORIGINAL">Original</option><option value="ALTERNATIVO">Alternativo</option></select></label></div><label className="global-parts-search">Buscar<input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Orden, placa, siniestro, código, proveedor o repuesto" /></label></div>
       {activeFilters && <div className="global-parts-result"><button onClick={clearFilters}>Limpiar filtros</button></div>}
-      <Pagination controls={paging} info={partsQuery.data?.pagination} busy={partsQuery.isFetching} />
-      <div className="global-parts-table-wrap"><table className="global-parts-table"><thead><tr><th>Repuesto</th><th>Orden y vehículo</th><th>Estado</th><th>Proveedor / ETA</th><th>Recepción</th><th aria-label="Acciones" /></tr></thead><tbody>{visible.map((part) => <tr key={part.id}><td><strong>{part.description}</strong>{part.partCode && <small>Cód. {part.partCode}</small>}</td><td><strong>{part.orderNumber}</strong><small>{part.plate} · {part.brand} {part.model}</small></td><td><span className={`status ${partTone(part)}`}>{statusLabel(part)}</span></td><td><strong>{part.providerName || "Sin proveedor"}</strong><small>{expectedDateLabel(part.expectedDate)}</small></td><td><strong>{part.receivedQuantity} de {part.quantity}</strong><small>{part.fullyReceived ? "Recepción completa" : "Pendiente de recepción"}</small></td><td><button className="btn small" onClick={() => onOpenOrder(part.orderId)}>Gestionar</button></td></tr>)}</tbody></table></div>
-      <div className="global-parts-cards">{visible.map((part) => <article key={part.id}><div><span className={`status ${partTone(part)}`}>{statusLabel(part)}</span><button className="btn small" onClick={() => onOpenOrder(part.orderId)}>Gestionar</button></div><strong>{part.description}</strong><p>{part.orderNumber} · {part.plate}</p><dl><div><dt>Proveedor</dt><dd>{part.providerName || "Sin proveedor"}</dd></div><div><dt>Recepción</dt><dd>{part.receivedQuantity} de {part.quantity}</dd></div>{part.expectedDate && <div><dt>ETA</dt><dd>{new Date(`${part.expectedDate}T00:00:00`).toLocaleDateString("es-PE")}</dd></div>}</dl></article>)}</div>
+      <Paginacion controls={paging} info={partsQuery.data?.pagination} busy={partsQuery.isFetching} />
+      <div className="global-parts-table-wrap"><table className="global-parts-table"><thead><tr><th>Repuesto</th><th>Orden y vehículo</th><th>Estado</th><th>Proveedor / ETA</th><th>Recepción</th><th aria-label="Acciones" /></tr></thead><tbody>{visible.map((part) => <tr key={part.id}><td><strong>{part.description}</strong>{part.partCode && <small>Cód. {part.partCode}</small>}</td><td><strong>{part.orderNumber}</strong><small>{part.plate} · {part.brand} {part.model}</small></td><td><span className={`status ${tonoRepuesto(part)}`}>{etiquetaEstado(part)}</span></td><td><strong>{part.providerName || "Sin proveedor"}</strong><small>{expectedDateLabel(part.expectedDate)}</small></td><td><strong>{part.receivedQuantity} de {part.quantity}</strong><small>{part.fullyReceived ? "Recepción completa" : "Pendiente de recepción"}</small></td><td><button className="btn small" onClick={() => onOpenOrder(part.orderId)}>Gestionar</button></td></tr>)}</tbody></table></div>
+      <div className="global-parts-cards">{visible.map((part) => <article key={part.id}><div><span className={`status ${tonoRepuesto(part)}`}>{etiquetaEstado(part)}</span><button className="btn small" onClick={() => onOpenOrder(part.orderId)}>Gestionar</button></div><strong>{part.description}</strong><p>{part.orderNumber} · {part.plate}</p><dl><div><dt>Proveedor</dt><dd>{part.providerName || "Sin proveedor"}</dd></div><div><dt>Recepción</dt><dd>{part.receivedQuantity} de {part.quantity}</dd></div>{part.expectedDate && <div><dt>ETA</dt><dd>{new Date(`${part.expectedDate}T00:00:00`).toLocaleDateString("es-PE")}</dd></div>}</dl></article>)}</div>
       {partsQuery.error && <p role="alert">{partsQuery.error.message}</p>}
       {!partsQuery.isFetching && !visible.length && <p className="empty">No hay repuestos que coincidan con los filtros.</p>}
     </section>
   </section>;
 }
-void PartsGlobalWorkbench;
+void PanelGlobalRepuestos;
 
 export function App() {
-  const [state, setState] = useState<AppState>("loading");
+  const [state, setState] = useState<EstadoAplicacion>("loading");
   const [user, setUser] = useState<CurrentUser>();
   useEffect(() => {
     Promise.all([
-      api<{ configured: boolean }>("/setup/status"),
-      api<{ user: CurrentUser }>("/auth/me").catch(() => undefined),
+      solicitarApi<{ configured: boolean }>("/setup/status"),
+      solicitarApi<{ user: CurrentUser }>("/auth/me").catch(() => undefined),
     ])
       .then(([setup, session]) => {
         if (session?.user) {
@@ -1113,10 +1113,10 @@ export function App() {
   if (state === "loading")
     return <main className="loading-screen">Cargando PARAUTOS...</main>;
   if (state === "setup")
-    return <SetupForm onComplete={() => setState("login")} />;
+    return <FormularioConfiguracion onComplete={() => setState("login")} />;
   if (state === "login")
     return (
-      <LoginForm
+      <FormularioInicioSesion
         onLogin={(currentUser) => {
           setUser(currentUser);
           setState("dashboard");
@@ -1124,10 +1124,10 @@ export function App() {
       />
     );
   return (
-    <Dashboard
+    <PanelPrincipal
       user={user!}
       onLogout={() =>
-        api("/auth/logout", { method: "POST" }).then(() => {
+        solicitarApi("/auth/logout", { method: "POST" }).then(() => {
           setUser(undefined);
           setState("login");
         })
