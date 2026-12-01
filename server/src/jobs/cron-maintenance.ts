@@ -27,7 +27,7 @@ export async function runMaintenance(database: Queryable): Promise<MaintenanceRe
   return { expiredSessions, expiredRateLimits };
 }
 
-async function run(): Promise<void> {
+export async function executeMaintenanceJob(): Promise<boolean> {
   try {
     const production = await runMaintenance(getProductionPool());
     const demo = getEnvironment().DEMO_MODE_ENABLED ? await runMaintenance(getDemoPool()) : undefined;
@@ -37,13 +37,14 @@ async function run(): Promise<void> {
       demoSessions: demo?.expiredSessions ?? 0,
       demoRateLimits: demo?.expiredRateLimits ?? 0,
     });
+    return true;
   } catch (error) {
     technicalLogger.failure("maintenance_failed", error);
-    process.exitCode = 1;
+    return false;
   } finally {
     await closePool();
   }
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1]))
-  await run();
+  if (!await executeMaintenanceJob()) process.exitCode = 1;

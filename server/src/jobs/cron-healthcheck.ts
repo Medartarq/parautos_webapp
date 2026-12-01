@@ -44,7 +44,7 @@ async function checkConfiguredStorage(): Promise<"ok" | "not_checked"> {
   return checkLocalStorage(getLocalUploadRoot());
 }
 
-async function run(): Promise<void> {
+export async function executeHealthcheckJob(): Promise<boolean> {
   const startedAt = performance.now();
   try {
     const env = getEnvironment();
@@ -58,13 +58,14 @@ async function run(): Promise<void> {
       storage: result.storage,
       durationMs: performance.now() - startedAt,
     });
+    return true;
   } catch (error) {
     technicalLogger.failure("healthcheck_failed", error);
-    process.exitCode = 1;
+    return false;
   } finally {
     await closePool();
   }
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1]))
-  await run();
+  if (!await executeHealthcheckJob()) process.exitCode = 1;

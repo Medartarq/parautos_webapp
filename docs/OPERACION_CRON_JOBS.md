@@ -6,10 +6,10 @@ backups, migraciones, seeds, purgas de demo ni eliminaciones de adjuntos.
 
 ## Scripts disponibles
 
-| Script compilado | Comando local tras compilar | Acción |
+| Script ejecutado por Hostinger | Comando local tras compilar | Acción |
 | --- | --- | --- |
-| `server/dist/jobs/cron-maintenance.js` | `npm run cron:maintenance` | Elimina, en lotes de 1000, sesiones expiradas y ventanas de rate limit con más de dos horas de antigüedad en la base principal y, si está activa, la demo. |
-| `server/dist/jobs/cron-healthcheck.js` | `npm run cron:healthcheck` | Ejecuta `SELECT 1` en MariaDB principal y demo; para almacenamiento local crea/comprueba únicamente el directorio privado, sin leer ni escribir adjuntos. En S3/R2 informa `not_checked`, ya que las credenciales operativas no requieren permiso adicional de listado. |
+| `m.mjs` | `npm run cron:maintenance` | Lanza el job compilado que elimina, en lotes de 1000, sesiones expiradas y ventanas de rate limit con más de dos horas de antigüedad en la base principal y, si está activa, la demo. |
+| `h.mjs` | `npm run cron:healthcheck` | Lanza el job compilado que ejecuta `SELECT 1` en MariaDB principal y demo; para almacenamiento local crea/comprueba únicamente el directorio privado, sin leer ni escribir adjuntos. En S3/R2 informa `not_checked`, ya que las credenciales operativas no requieren permiso adicional de listado. |
 
 Ambos scripts cierran sus pools de MariaDB. Sus salidas son logs JSON de Pino con
 eventos `cron_maintenance_completed`, `cron_healthcheck_completed`,
@@ -20,13 +20,16 @@ archivo, datos personales ni cuerpos de petición.
 
 Antes de crear los jobs, publicar una versión que haya ejecutado correctamente
 `npm run build`: los scripts se generan bajo `server/dist/jobs/`.
+Hostinger expande el comando Node con rutas absolutas y limita su longitud a 255
+caracteres; por ello los jobs usan los lanzadores cortos `m.mjs` y `h.mjs`, que
+importan los scripts compilados.
 
 1. Abrir **Advanced → Cron Jobs**.
 2. Seleccionar **Node.js**; no usar **Custom**.
 3. Mantener el ejecutable y el `--env-file` que Hostinger propone.
 4. En el campo final de comando escribir una de estas rutas:
-   - `server/dist/jobs/cron-maintenance.js`
-   - `server/dist/jobs/cron-healthcheck.js`
+   - `m.mjs`
+   - `h.mjs`
 5. Guardar cada job por separado y revisar **Advanced → Activity Log** y
    **Runtime logs** después de su primera ejecución.
 
