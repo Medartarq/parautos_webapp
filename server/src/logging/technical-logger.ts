@@ -19,7 +19,7 @@ export function createTechnicalLogger(destination?: DestinationStream) {
         method: ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"].includes(input.method) ? input.method : "OTHER",
         statusCode: input.statusCode, durationMs: Math.round(input.durationMs * 100) / 100 });
     },
-    failure(event: "request_failed" | "startup_failed" | "database_task_failed" | "database_connection_release_failed" | "database_connection_destroy_failed", error: unknown, requestId?: string) {
+    failure(event: "request_failed" | "startup_failed" | "database_task_failed" | "database_connection_release_failed" | "database_connection_destroy_failed" | "maintenance_failed" | "healthcheck_failed", error: unknown, requestId?: string) {
       const type = error instanceof Error && errorTypes.has(error.name) ? error.name : "Error";
       const errno = error && typeof error === "object" && "errno" in error && typeof error.errno === "number" && Number.isSafeInteger(error.errno) ? error.errno : undefined;
       logger.error({ event, requestId, errorType: type, errno });
@@ -28,6 +28,16 @@ export function createTechnicalLogger(destination?: DestinationStream) {
       logger.warn({ event: "factiliza_unavailable", requestId, reason, upstreamStatus });
     },
     started(port: number) { logger.info({ event: "server_started", port }); },
+    maintenanceCompleted(input: { productionSessions: number; productionRateLimits: number; demoSessions: number; demoRateLimits: number }) {
+      logger.info({ event: "cron_maintenance_completed", ...input });
+    },
+    healthcheckCompleted(input: { database: "ok"; demoDatabase: "ok" | "disabled"; storage: "ok" | "not_checked"; durationMs: number }) {
+      logger.info({
+        event: "cron_healthcheck_completed",
+        ...input,
+        durationMs: Math.round(input.durationMs * 100) / 100,
+      });
+    },
   };
 }
 

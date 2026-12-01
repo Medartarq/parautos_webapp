@@ -22,7 +22,9 @@
     "verify:demo:1000": "npm run verify:demo:1000 --workspace @parautos/server",
     "purge:demo:1000": "npm run purge:demo:1000 --workspace @parautos/server",
     "seed:reports": "npm run seed:reports --workspace @parautos/server",
-    "test": "npm run build --workspace @parautos/shared && npm run test --workspace @parautos/server && npm run test --workspace @parautos/client"
+    "test": "npm run build --workspace @parautos/shared && npm run test --workspace @parautos/server && npm run test --workspace @parautos/client",
+    "cron:maintenance": "node server/dist/jobs/cron-maintenance.js",
+    "cron:healthcheck": "node server/dist/jobs/cron-healthcheck.js"
   },
   "devDependencies": {
     "@types/node": "^26.6.5",
