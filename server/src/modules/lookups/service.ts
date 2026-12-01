@@ -42,6 +42,12 @@ async function factiliza<T>(path: string): Promise<T> {
       headers: { Authorization: `Bearer ${environment.FACTILIZA_API_TOKEN}`, Accept: "application/json" },
       signal: controller.signal,
     });
+    if (response.status === 401 || response.status === 403)
+      throw new AppError(502, "FACTILIZA_ACCESS_DENIED", "Factiliza rechazó el acceso. Revise el token y los permisos del servicio.");
+    if (response.status === 429)
+      throw new AppError(429, "FACTILIZA_RATE_LIMIT", "Factiliza aplicó un límite de consultas. Revise el consumo del plan antes de reintentar.");
+    if (response.status === 404)
+      throw new AppError(404, "FACTILIZA_NOT_FOUND", "Factiliza no encontró datos para la consulta.");
     if (!response.ok)
       throw new AppError(502, "FACTILIZA_UNAVAILABLE", "No fue posible consultar el servicio externo en este momento.");
     const body = await response.json() as FactilizaResponse<T>;

@@ -29,6 +29,19 @@ describe("local reception lookups", () => {
 });
 
 describe("Factiliza reception lookups", () => {
+  it.each([
+    [401, 502, "FACTILIZA_ACCESS_DENIED"],
+    [403, 502, "FACTILIZA_ACCESS_DENIED"],
+    [404, 404, "FACTILIZA_NOT_FOUND"],
+    [429, 429, "FACTILIZA_RATE_LIMIT"],
+    [503, 502, "FACTILIZA_UNAVAILABLE"],
+  ])("distinguishes provider HTTP %i", async (providerStatus, status, code) => {
+    environment.getEnvironment.mockReturnValue({ FACTILIZA_API_BASE_URL: "https://api.factiliza.com/v1", FACTILIZA_API_TOKEN: "secret-token" });
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(null, { status: providerStatus })));
+
+    await expect(findFactilizaClient("12345678")).rejects.toMatchObject({ status, code });
+  });
+
   it("uses the bearer token and maps a DNI response", async () => {
     environment.getEnvironment.mockReturnValue({ FACTILIZA_API_BASE_URL: "https://api.factiliza.com/v1", FACTILIZA_API_TOKEN: "secret-token" });
     const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ success: true, data: { nombre_completo: "CASTILLO TERRONES, JOSE PEDRO" } }), { status: 200 }));
