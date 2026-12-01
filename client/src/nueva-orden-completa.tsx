@@ -113,6 +113,8 @@ export function NuevaOrden({ onCreated, draftScope }: { onCreated: () => void; a
   const [cameraTarget, setCameraTarget] = useState<"evidence" | "diagnosis">();
   const [consultandoDocumento, setConsultandoDocumento] = useState(false);
   const [consultandoPlaca, setConsultandoPlaca] = useState(false);
+  const [errorConsultaDocumento, setErrorConsultaDocumento] = useState<{ valor: string; mensaje: string }>();
+  const [errorConsultaPlaca, setErrorConsultaPlaca] = useState<{ valor: string; mensaje: string }>();
   const damageCanvas = useRef<HTMLCanvasElement>(null);
   const signatureCanvas = useRef<HTMLCanvasElement>(null);
   const evidenceDeviceInput = useRef<HTMLInputElement>(null);
@@ -369,12 +371,14 @@ export function NuevaOrden({ onCreated, draftScope }: { onCreated: () => void; a
       return;
     }
     setConsultandoDocumento(true);
+    setErrorConsultaDocumento(undefined);
+    setMessage(undefined);
     try {
       const { client } = await solicitarApi<{ client: ClientLookup }>(`/lookups/factiliza/client/${document}`);
       applyClientLookup(client);
       setMessage("Datos del cliente obtenidos mediante Factiliza. Verifique y corrija los campos si es necesario.");
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "No fue posible consultar los datos del cliente.");
+      setErrorConsultaDocumento({ valor: document, mensaje: error instanceof Error ? error.message : "No fue posible consultar los datos del cliente." });
     } finally {
       setConsultandoDocumento(false);
     }
@@ -387,12 +391,14 @@ export function NuevaOrden({ onCreated, draftScope }: { onCreated: () => void; a
       return;
     }
     setConsultandoPlaca(true);
+    setErrorConsultaPlaca(undefined);
+    setMessage(undefined);
     try {
       const { vehicle } = await solicitarApi<{ vehicle: VehicleLookup }>(`/lookups/factiliza/vehicle/${encodeURIComponent(plate)}`);
       applyVehicleLookup(vehicle);
       setMessage("Datos del vehículo obtenidos mediante Factiliza. Verifique y corrija los campos si es necesario.");
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "No fue posible consultar los datos del vehículo.");
+      setErrorConsultaPlaca({ valor: plate, mensaje: error instanceof Error ? error.message : "No fue posible consultar los datos del vehículo." });
     } finally {
       setConsultandoPlaca(false);
     }
@@ -837,6 +843,8 @@ export function NuevaOrden({ onCreated, draftScope }: { onCreated: () => void; a
             catalog={catalog}
             consultandoDocumento={consultandoDocumento}
             consultandoPlaca={consultandoPlaca}
+            errorConsultaDocumento={errorConsultaDocumento?.valor === d.document ? errorConsultaDocumento?.mensaje : undefined}
+            errorConsultaPlaca={errorConsultaPlaca?.valor === normalizePlate(d.plate || "") ? errorConsultaPlaca.mensaje : undefined}
             onLocalClient={lookupLocalClient}
             onLocalVehicle={lookupLocalVehicle}
             onFactilizaClient={() => void lookupFactilizaClient()}

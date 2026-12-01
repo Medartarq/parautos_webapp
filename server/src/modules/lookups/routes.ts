@@ -19,5 +19,5 @@ export const lookupsRouter = Router();
 lookupsRouter.use(requireAuthentication, requireRoles("SUPERADMINISTRADOR", "ADMINISTRADOR", "ASESOR"));
 lookupsRouter.get("/local/client/:document", async (request, response) => response.json({ client: await findLocalClient(document(request)) || null }));
 lookupsRouter.get("/local/vehicle/:plate", async (request, response) => response.json({ vehicle: await findLocalVehicle(plate(request)) || null }));
-lookupsRouter.get("/factiliza/client/:document", async (request, response) => response.json({ client: await findFactilizaClient(document(request)) }));
-lookupsRouter.get("/factiliza/vehicle/:plate", async (request, response) => response.json({ vehicle: await findFactilizaVehicle(plate(request)) }));
+lookupsRouter.get("/factiliza/client/:document", async (request, response) => response.json({ client: await findFactilizaClient(document(request), request.requestId) }));
+lookupsRouter.get("/factiliza/vehicle/:plate", async (request, response) => response.json({ vehicle: await findFactilizaVehicle(plate(request), request.requestId) }));

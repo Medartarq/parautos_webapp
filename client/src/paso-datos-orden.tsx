@@ -80,6 +80,8 @@ export function PasoDatos({
   catalog,
   consultandoDocumento,
   consultandoPlaca,
+  errorConsultaDocumento,
+  errorConsultaPlaca,
   onLocalClient,
   onLocalVehicle,
   onFactilizaClient,
@@ -93,6 +95,8 @@ export function PasoDatos({
   catalog: Catalog;
   consultandoDocumento: boolean;
   consultandoPlaca: boolean;
+  errorConsultaDocumento?: string;
+  errorConsultaPlaca?: string;
   onLocalClient: (document: string) => void;
   onLocalVehicle: (plate: string) => void;
   onFactilizaClient: () => void;
@@ -133,6 +137,7 @@ export function PasoDatos({
             </div>
             {errorDocumento && <small id="recepcion-documento-error" className="lookup-field-error">Ingresa un DNI de 8 dígitos o un RUC de 11 dígitos.</small>}
             <EstadoConsulta activo={consultandoDocumento} texto="Consultando datos del documento…" />
+            {errorConsultaDocumento && <small className="lookup-field-error" role="alert">{errorConsultaDocumento}</small>}
           </Field>
           <Field label="Cliente *" error={errores.fullName && (d.client?.trim() ? "Revisa el nombre o razón social." : "Ingresa el nombre o razón social.")}>
             <input
@@ -173,6 +178,7 @@ export function PasoDatos({
             </div>
             {errorPlaca && <small id="recepcion-placa-error" className="lookup-field-error">Ingresa una placa válida. Ejemplo: ABC-123.</small>}
             <EstadoConsulta activo={consultandoPlaca} texto="Consultando datos del vehículo…" />
+            {errorConsultaPlaca && <small className="lookup-field-error" role="alert">{errorConsultaPlaca}</small>}
           </Field>
           <Field label="Marca *" error={errores.brand && "Ingresa una marca de 1 a 80 caracteres."}>
             <input

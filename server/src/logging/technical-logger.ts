@@ -24,6 +24,9 @@ export function createTechnicalLogger(destination?: DestinationStream) {
       const errno = error && typeof error === "object" && "errno" in error && typeof error.errno === "number" && Number.isSafeInteger(error.errno) ? error.errno : undefined;
       logger.error({ event, requestId, errorType: type, errno });
     },
+    factilizaUnavailable(requestId: string | undefined, reason: "http" | "connection" | "response" | "timeout", upstreamStatus?: number) {
+      logger.warn({ event: "factiliza_unavailable", requestId, reason, upstreamStatus });
+    },
     started(port: number) { logger.info({ event: "server_started", port }); },
   };
 }
