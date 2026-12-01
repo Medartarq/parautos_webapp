@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { api } from "./cliente-api";
+import { solicitarApi } from "./cliente-api";
+import { ManagedUserInput, managedUserSchema } from "@parautos/shared";
 
 type UsuarioGestionado = {
   id: number;
@@ -37,11 +38,34 @@ export function VistaUsuarios({ idUsuarioActual }: { idUsuarioActual: number }) 
   useEffect(() => {
     void load();
   }, []);
-
+  type CampoUsuario = keyof ManagedUserInput;
+  const [erroresAlta, setErroresAlta] = useState<Partial<Record<CampoUsuario, string>>>({});
   const create = async (event: FormEvent<HTMLFormElement>) => {
+
     event.preventDefault();
     const formElement = event.currentTarget;
     const form = new FormData(formElement);
+
+    const mensajes: Record<CampoUsuario, string> = {
+      names: "Ingresa entre 3 y 120 caracteres.",
+      username: "Usa de 3 a 80 letras, números, puntos, guiones o guiones bajos.",
+      email: "Ingresa un correo válido de hasta 150 caracteres.",
+      role: "Selecciona Asesor o Administrador.",
+      password: "Ingresa una contraseña de 12 a 128 caracteres.",
+    };
+
+    const resultado = managedUserSchema.safeParse(Object.fromEntries(form));
+    const errores: Partial<Record<CampoUsuario, string>> = {};
+    if (!resultado.success) {
+      for (const issue of resultado.error.issues) {
+        const campo = issue.path[0] as CampoUsuario;
+        errores[campo] = mensajes[campo];
+      }
+      setErroresAlta(errores);
+      return;
+    }
+
+    setErroresAlta({});
     setSaving(true);
     setMessage(undefined);
     setError(undefined);
@@ -53,7 +77,7 @@ export function VistaUsuarios({ idUsuarioActual }: { idUsuarioActual: number }) 
           username: form.get("username"),
           email: form.get("email"),
           role: form.get("role"),
-          password: form.get("password"),
+          password: form.get("password")
         }),
       });
       formElement.reset();
@@ -202,33 +226,71 @@ export function VistaUsuarios({ idUsuarioActual }: { idUsuarioActual: number }) 
             <p>Las cuentas nuevas quedan activas inmediatamente.</p>
           </div>
         </header>
-        <form onSubmit={(event) => void create(event)}>
+        <form noValidate onSubmit={(event) => void create(event)}>
           <div className="users-form-grid">
             <label>
               Nombres y apellidos
               <input
                 name="names"
-                placeholder="Ej. Ana Pérez"
-                minLength={3}
                 autoComplete="name"
                 required
+                aria-invalid={Boolean(erroresAlta.names)}
+                aria-describedby={erroresAlta.names ? "alta-nombres-error" : undefined}
+                placeholder="Ej. Ana Pérez"
+                minLength={3}
+                onChange={() => setErroresAlta((actuales) => ({
+                  ...actuales,
+                  names: undefined,
+                }))}
               />
+              {erroresAlta.names && (
+                <small id="alta-nombres-error" className="form-error">
+                  {erroresAlta.names}
+                </small>
+              )}
             </label>
             <label>
               Usuario
               <input
                 name="username"
                 placeholder="ana.perez"
+                aria-invalid={Boolean(erroresAlta.username)}
+                aria-describedby={erroresAlta.username ? "alta-usuario-error" : undefined}
                 pattern="[a-zA-Z0-9._\\-]+"
                 minLength={3}
                 autoComplete="username"
                 required
+                onChange={() => setErroresAlta((actuales) => ({
+                  ...actuales,
+                  username: undefined,
+                }))}
               />
-              <small>Solo letras, números, punto, guion y guion bajo.</small>
+              {erroresAlta.username && (
+                <small id="alta-usuario-error" className="form-error">
+                  {erroresAlta.username}
+                </small>
+              )}
             </label>
             <label>
               Correo corporativo
-              <input name="email" type="email" placeholder="ana@empresa.com" autoComplete="email" required />
+              <input
+                name="email"
+                type="email"
+                aria-invalid={Boolean(erroresAlta.email)}
+                aria-describedby={erroresAlta.email ? "alta-correo-error" : undefined}
+                placeholder="ana@empresa.com"
+                autoComplete="email"
+                required
+                onChange={() => setErroresAlta((actuales) => ({
+                  ...actuales,
+                  email: undefined,
+                }))}
+              />
+              {erroresAlta.email && (
+                <small id="alta-correo-error" className="form-error">
+                  {erroresAlta.email}
+                </small>
+              )}
             </label>
             <label>
               Rol
@@ -243,9 +305,15 @@ export function VistaUsuarios({ idUsuarioActual }: { idUsuarioActual: number }) 
                 <input
                   name="password"
                   type={showPassword ? "text" : "password"}
+                  aria-invalid={Boolean(erroresAlta.password)}
+                  aria-describedby={erroresAlta.password ? "alta-contrasena-error" : undefined}
                   minLength={12}
                   autoComplete="new-password"
                   required
+                  onChange={() => setErroresAlta((actuales) => ({
+                    ...actuales,
+                    password: undefined,
+                  }))}
                 />
                 <button
                   type="button"
@@ -255,7 +323,11 @@ export function VistaUsuarios({ idUsuarioActual }: { idUsuarioActual: number }) 
                   {showPassword ? "Ocultar" : "Mostrar"}
                 </button>
               </div>
-              <small>Mínimo 12 caracteres. Compártala de forma segura.</small>
+              {erroresAlta.password && (
+                <small id="alta-contrasena-error" className="form-error">
+                  {erroresAlta.password}
+                </small>
+              )}
             </label>
             <aside className="users-access-guide">
               <strong>Acceso inicial seguro</strong>
@@ -329,9 +401,8 @@ export function VistaUsuarios({ idUsuarioActual }: { idUsuarioActual: number }) 
                     </span>
                     <div className="user-status">
                       <span
-                        className={`user-state ${
-                          user.active ? "active" : "inactive"
-                        }`}
+                        className={`user-state ${user.active ? "active" : "inactive"
+                          }`}
                       >
                         {user.anonymizedAt ? "Anonimizado" : user.active ? "Activo" : "Inactivo"}
                       </span>
@@ -373,7 +444,7 @@ export function VistaUsuarios({ idUsuarioActual }: { idUsuarioActual: number }) 
                             </button>
                           )
                         )
-                      )}
+                        )}
                     </div>
                   </article>
                 );

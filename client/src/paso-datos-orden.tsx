@@ -1,4 +1,4 @@
-import { cloneElement, isValidElement, type ReactNode } from "react";
+import { cloneElement, isValidElement, useId, useState, type ReactNode } from "react";
 import { normalizePlate } from "@parautos/shared";
 
 type DamageBody = "V1" | "V2" | "V3" | "V4";
@@ -58,30 +58,58 @@ const brands: Record<string, string[]> = {
   BMW: ["SERIE 1", "SERIE 3", "X1", "X3", "X5"],
   "MERCEDES-BENZ": ["CLASE A", "CLASE C", "GLA", "GLC", "SPRINTER"],
 };
+function EstadoConsulta({ activo, texto }: { activo: boolean; texto: string }) {
+  return (
+    <div role="status">
+      {activo && (
+        <span className="lookup-status">
+          <span className="lookup-spinner" aria-hidden="true" />
+          {texto}
+        </span>
+      )}
+    </div>
+  );
+}
+
 export function PasoDatos({
   d,
+  errores,
   set,
   updateNumeric,
   updateUpper,
   catalog,
-  lookupBusy,
+  consultandoDocumento,
+  consultandoPlaca,
   onLocalClient,
   onLocalVehicle,
   onFactilizaClient,
   onFactilizaVehicle,
 }: {
   d: Record<string, string>;
+  errores: Record<string, string>;
   set: (key: string, value: string) => void;
   updateNumeric: (key: string, value: string, length: number) => void;
   updateUpper: (key: string, value: string, length: number) => void;
   catalog: Catalog;
-  lookupBusy?: "client" | "vehicle";
+  consultandoDocumento: boolean;
+  consultandoPlaca: boolean;
   onLocalClient: (document: string) => void;
   onLocalVehicle: (plate: string) => void;
   onFactilizaClient: () => void;
   onFactilizaVehicle: () => void;
 }) {
   const models = brands[d.brand] || [];
+  const [revisarDocumento, setRevisarDocumento] = useState(false);
+  const [revisarPlaca, setRevisarPlaca] = useState(false);
+  const documentoValido = /^(\d{8}|\d{11})$/.test(d.document || "");
+  const placaValida = normalizePlate(d.plate || "").replace(/[^A-Z0-9]/g, "").length >= 5;
+  const errorDocumento = Boolean(errores.documentNumber) || (revisarDocumento && !documentoValido);
+  const errorPlaca = Boolean(errores.plate) || (revisarPlaca && !placaValida);
+  const esColorPersonalizado = d.colorType === "PERSONALIZADO";
+  const siniestroObligatorio = Boolean(d.modality && d.modality !== "PARTICULAR" && d.claimPending !== "true");
+  const errorSiniestro = errores.claimNumber && (d.claim?.trim()
+    ? "El número de siniestro admite hasta 60 caracteres."
+    : "Ingresa el número de siniestro o márcalo como pendiente.");
   return (
     <div className="intake-sections">
       <PasoDatosTitle
@@ -97,17 +125,22 @@ export function PasoDatos({
         <div className="form-grid">
           <Field label="DNI o RUC *">
             <div className="lookup-control">
-              <input inputMode="numeric" maxLength={11} placeholder="DNI (8) o RUC (11)" value={d.document || ""} onChange={(e) => updateNumeric("document", e.target.value, 11)} onBlur={(e) => onLocalClient(e.target.value)} />
-              <button type="button" className="btn small" disabled={lookupBusy === "client"} onClick={onFactilizaClient}>{lookupBusy === "client" ? "Consultando..." : "Consultar"}</button>
+              <input inputMode="numeric" maxLength={11} placeholder="DNI (8) o RUC (11)" value={d.document || ""} aria-invalid={errorDocumento} aria-describedby={errorDocumento ? "recepcion-documento-error" : undefined} onChange={(e) => updateNumeric("document", e.target.value, 11)} onBlur={(e) => { setRevisarDocumento(Boolean(e.target.value)); onLocalClient(e.target.value); }} />
+              <button type="button" className="btn small" disabled={consultandoDocumento} onClick={() => {
+                setRevisarDocumento(true);
+                if (documentoValido) onFactilizaClient();
+              }}>{consultandoDocumento ? "Consultando..." : "Consultar"}</button>
             </div>
+            {errorDocumento && <small id="recepcion-documento-error" className="lookup-field-error">Ingresa un DNI de 8 dígitos o un RUC de 11 dígitos.</small>}
+            <EstadoConsulta activo={consultandoDocumento} texto="Consultando datos del documento…" />
           </Field>
-          <Field label="Cliente *">
+          <Field label="Cliente *" error={errores.fullName && (d.client?.trim() ? "Revisa el nombre o razón social." : "Ingresa el nombre o razón social.")}>
             <input
               value={d.client || ""}
               onChange={(e) => set("client", e.target.value)}
             />
           </Field>
-          <Field label="Celular">
+          <Field label="Celular" error={errores.phone && "Ingresa un celular de 7 a 15 dígitos."}>
             <input
               inputMode="numeric"
               maxLength={15}
@@ -115,7 +148,7 @@ export function PasoDatos({
               onChange={(e) => updateNumeric("phone", e.target.value, 15)}
             />
           </Field>
-          <Field label="Correo">
+          <Field label="Correo" error={errores.email && "Ingresa un correo electrónico válido."}>
             <input
               type="email"
               value={d.email || ""}
@@ -132,11 +165,16 @@ export function PasoDatos({
         <div className="form-grid">
           <Field label="Placa *">
             <div className="lookup-control">
-              <input maxLength={9} placeholder="ABC-123 · NG-1234 · E ABC-789 · CD-0123" value={d.plate || ""} onChange={(e) => set("plate", e.target.value.replace(/[^A-Za-z0-9- ]/g, "").toUpperCase())} onBlur={(e) => { const plate = normalizePlate(e.target.value); set("plate", plate); onLocalVehicle(plate); }} />
-              <button type="button" className="btn small" disabled={lookupBusy === "vehicle"} onClick={onFactilizaVehicle}>{lookupBusy === "vehicle" ? "Consultando..." : "Consultar"}</button>
+              <input maxLength={9} placeholder="ABC-123 · NG-1234 · E ABC-789 · CD-0123" value={d.plate || ""} aria-invalid={errorPlaca} aria-describedby={errorPlaca ? "recepcion-placa-error" : undefined} onChange={(e) => set("plate", e.target.value.replace(/[^A-Za-z0-9- ]/g, "").toUpperCase())} onBlur={(e) => { const plate = normalizePlate(e.target.value); setRevisarPlaca(Boolean(plate)); set("plate", plate); onLocalVehicle(plate); }} />
+              <button type="button" className="btn small" disabled={consultandoPlaca} onClick={() => {
+                setRevisarPlaca(true);
+                if (placaValida) onFactilizaVehicle();
+              }}>{consultandoPlaca ? "Consultando..." : "Consultar"}</button>
             </div>
+            {errorPlaca && <small id="recepcion-placa-error" className="lookup-field-error">Ingresa una placa válida. Ejemplo: ABC-123.</small>}
+            <EstadoConsulta activo={consultandoPlaca} texto="Consultando datos del vehículo…" />
           </Field>
-          <Field label="Marca *">
+          <Field label="Marca *" error={errores.brand && "Ingresa una marca de 1 a 80 caracteres."}>
             <input
               list="brands"
               value={d.brand || ""}
@@ -148,7 +186,7 @@ export function PasoDatos({
               ))}
             </datalist>
           </Field>
-          <Field label="Modelo *">
+          <Field label="Modelo *" error={errores.model && "Ingresa un modelo de 1 a 80 caracteres."}>
             <input
               list="models"
               value={d.model || ""}
@@ -160,7 +198,7 @@ export function PasoDatos({
               ))}
             </datalist>
           </Field>
-          <Field label="Carrocería *">
+          <Field label="Carrocería *" error={errores.bodyTypeId && "Selecciona la carrocería."}>
             <select
               value={d.body || ""}
               onChange={(e) => set("body", e.target.value)}
@@ -173,7 +211,7 @@ export function PasoDatos({
               ))}
             </select>
           </Field>
-          <Field label="Año">
+          <Field label="Año" error={errores.year}>
             <input
               inputMode="numeric"
               maxLength={4}
@@ -181,7 +219,7 @@ export function PasoDatos({
               onChange={(e) => updateNumeric("year", e.target.value, 4)}
             />
           </Field>
-          <Field label="VIN">
+          <Field label="VIN" error={errores.vin}>
             <input
               maxLength={17}
               value={d.vin || ""}
@@ -196,7 +234,7 @@ export function PasoDatos({
           <p>Datos registrados al momento de recibir el vehículo.</p>
         </header>
         <div className="form-grid">
-          <Field label="Modalidad *">
+          <Field label="Modalidad *" error={errores.modality && "Selecciona la modalidad."}>
             <select
               value={d.modality}
               onChange={(e) => set("modality", e.target.value)}
@@ -208,7 +246,7 @@ export function PasoDatos({
               )}
             </select>
           </Field>
-          <Field label="Color *">
+          <Field label="Color *" error={!esColorPersonalizado && (errores.color || errores.colorType) ? "Selecciona el color del vehículo." : undefined}>
             <select
               value={
                 d.colorType === "PERSONALIZADO" ? "__CUSTOM__" : d.color || ""
@@ -231,7 +269,7 @@ export function PasoDatos({
             </select>
           </Field>
           {d.colorType === "PERSONALIZADO" && (
-            <Field label="Color personalizado">
+            <Field label="Color personalizado" required error={errores.color && "Ingresa un color de 2 a 40 letras."}>
               <input
                 maxLength={40}
                 value={d.color || ""}
@@ -242,7 +280,7 @@ export function PasoDatos({
               />
             </Field>
           )}
-          <Field label="Kilometraje">
+          <Field label="Kilometraje" error={errores.mileage}>
             <input
               inputMode="numeric"
               maxLength={7}
@@ -250,7 +288,7 @@ export function PasoDatos({
               onChange={(e) => updateNumeric("mileage", e.target.value, 7)}
             />
           </Field>
-          <Field label="Número de siniestro">
+          <Field label="Número de siniestro" required={siniestroObligatorio} error={errorSiniestro}>
             <input
               disabled={d.claimPending === "true"}
               value={d.claim || ""}
@@ -289,11 +327,20 @@ export function PasoDatos({
     </div>
   );
 }
-function Field({ label, children }: { label: string; children: ReactNode }) {
+function Field({ label, children, error, required = label.endsWith("*") }: {
+  label: string;
+  children: ReactNode;
+  error?: string;
+  required?: boolean;
+}) {
+  const errorId = useId();
   const control = isValidElement<{
     value?: string;
     onChange?: (event: { target: { value: string } }) => void;
     placeholder?: string;
+    "aria-invalid"?: boolean;
+    "aria-describedby"?: string;
+    "aria-required"?: boolean;
   }>(children)
     ? children
     : null;
@@ -313,9 +360,12 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
     "Número de siniestro": "Código de la aseguradora",
   };
   const input =
-    control && control.type === "input"
+    control && (control.type === "input" || control.type === "select")
       ? cloneElement(control, {
-          placeholder: control.props.placeholder || placeholders[label],
+          ...(control.type === "input" ? { placeholder: control.props.placeholder || placeholders[label] } : {}),
+          "aria-invalid": error ? true : undefined,
+          "aria-describedby": error ? errorId : undefined,
+          "aria-required": required || undefined,
         })
       : children;
   const palette: Record<string, string> = {
@@ -380,7 +430,7 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
     <label
       className={`wizard-field ${label === "Color *" ? "color-field" : label === "Color personalizado" ? "custom-color-field" : label === "Combustible" ? "fuel-field" : ""}`}
     >
-      <span>{label}</span>
+      <span>{required && !label.endsWith("*") ? `${label} *` : label}</span>
       <div className="field-with-swatch">
         {fuel}
         {label === "Color *" && (
@@ -391,6 +441,7 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
           />
         )}
       </div>
+      {error && <small id={errorId} className="lookup-field-error">{error}</small>}
     </label>
   );
 }

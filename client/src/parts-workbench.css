@@ -105,3 +105,41 @@
 /* Acciones y captura de solicitudes: prioridad operativa sin competir con el detalle. */
 .parts-request-detail > .operational-data-editor { margin: 0; border-left: 3px solid #f59e0b; }.parts-request-detail > .operational-data-editor > header { padding: 14px 18px; background: #fffbeb; }.parts-request-detail > .operational-data-editor h2 { font-size: 15px; }.parts-request-detail > .operational-data-editor .operational-data-form { grid-template-columns: minmax(260px, 1fr) auto; align-items: end; gap: 12px 18px; padding: 14px 18px; }.parts-request-detail > .operational-data-editor .operational-data-form label { max-width: 520px; color: #475569; font-size: 11px; text-transform: uppercase; }.parts-request-detail > .operational-data-editor .operational-data-form select { min-height: 40px; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; color: var(--text); font: inherit; text-transform: none; }.parts-request-detail > .operational-data-editor .operational-actions { grid-column: auto; align-self: end; }.parts-request-detail > .operational-data-editor .form-error, .parts-request-detail > .operational-data-editor .operational-reason { grid-column: 1 / -1; }.part-line-form > .btn { grid-column: 1 / -1; justify-content: center; }
 @media (max-width: 700px) { .parts-request-detail > .operational-data-editor > header, .parts-request-detail > .operational-data-editor .operational-data-form { padding: 14px; }.parts-request-detail > .operational-data-editor .operational-data-form { grid-template-columns: 1fr; }.parts-request-detail > .operational-data-editor .operational-actions { grid-column: auto; width: 100%; }.parts-request-detail > .operational-data-editor .operational-actions .btn { flex: 1; } }
+.independent-quote-entry-panel input[aria-invalid="true"] {
+  border-color: #a1171c;
+}
+.independent-quote-entry-panel .independent-quote-field-error {
+  display: block;
+  color: #a1171c;
+  font-size: 12px;
+  line-height: 1.4;
+}
+.independent-quote-entry-panel .quote-row > div {
+  min-width: 0;
+  align-self: start;
+}
+.independent-quote-entry-panel .quote-row .independent-quote-field-error {
+  margin-top: 5px;
+  overflow-wrap: anywhere;
+}
+.independent-quote-entry-panel [aria-invalid="true"],
+.independent-quote-entry-panel #cotizacion-partidas-error {
+  scroll-margin-block: 100px;
+}
+.parts-form-field {
+  min-width: 0;
+  align-self: start;
+}
+.parts-form-field input {
+  width: 100%;
+}
+.parts-form-field input[aria-invalid="true"] {
+  border-color: #a1171c;
+}
+.parts-form-field small {
+  display: block;
+  margin-top: 5px;
+  color: #a1171c;
+  font-size: 12px;
+  line-height: 1.4;
+}

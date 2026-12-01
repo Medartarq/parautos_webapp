@@ -10,18 +10,18 @@ import {
   normalizePlate,
   receptionStepOneSchema,
 } from "@parautos/shared";
-import "./full-new-order.css";
-import "./body-type-suggestion";
-import "./checklist-parity";
-import "./demo-fill";
-import { DataStep } from "./new-order-data-step";
-import { DamageStep } from "./new-order-damage-step";
-import { ChecklistStep, ConsiderationsStep, BANDERAS_CONSIDERACIONES_RECEPCION } from "./new-order-checklist-steps";
-import { EvidenceStep } from "./new-order-media-steps";
-import { SummaryStep } from "./new-order-summary-step";
-import { clearLocalReceptionDraft, clearLocalReceptionMedia, localReceptionDraft, localReceptionMedia } from "./reception-draft-storage";
-import { startCamera } from "./camera-stream";
-import { api } from "./cliente-api";
+import "./nueva-orden-completa.css";
+import "./sugerencia-tipo-carroceria";
+import "./paridad-lista-verificacion";
+import "./carga-datos-demo";
+import { PasoDatos } from "./paso-datos-orden";
+import { PasoDanos } from "./paso-danos-orden";
+import { PasoListaVerificacion, PasoConsideraciones, BANDERAS_CONSIDERACIONES_RECEPCION } from "./pasos-lista-verificacion-orden";
+import { PasoEvidencias } from "./paso-evidencias-orden";
+import { PasoResumen } from "./paso-resumen-orden";
+import { limpiarBorradorRecepcionLocal, limpiarMediosRecepcionLocales, borradorRecepcionLocal, mediosRecepcionLocales } from "./almacenamiento-borrador-recepcion";
+import { iniciarCamara } from "./flujo-camara";
+import { solicitarApi } from "./cliente-api";
 
 type Catalog = {
   bodyTypes: Array<{ id: number; code: DamageBody; name: string }>;
@@ -74,9 +74,10 @@ function readImagePreview(file: File) {
   });
 }
 
-export function NewOrder({ onCreated, draftScope }: { onCreated: () => void; advisorName: string; draftScope: string }) {
+export function NuevaOrden({ onCreated, draftScope }: { onCreated: () => void; advisorName: string; draftScope: string }) {
   const [catalog, setCatalog] = useState<Catalog>();
   const [step, setStep] = useState(0);
+  const [revisarDatos, setRevisarDatos] = useState(false);
   const [d, setD] = useState<Record<string, string>>(initialReceptionData);
   const [answers, setAnswers] = useState<Record<number, "SI" | "NO">>({});
   const [notes, setNotes] = useState<Record<number, string>>({});
@@ -110,7 +111,8 @@ export function NewOrder({ onCreated, draftScope }: { onCreated: () => void; adv
   const [syncState, setSyncState] = useState<"loading" | "saved" | "saving" | "offline" | "conflict">("loading");
   const [syncRetry, setSyncRetry] = useState(0);
   const [cameraTarget, setCameraTarget] = useState<"evidence" | "diagnosis">();
-  const [lookupBusy, setLookupBusy] = useState<"client" | "vehicle">();
+  const [consultandoDocumento, setConsultandoDocumento] = useState(false);
+  const [consultandoPlaca, setConsultandoPlaca] = useState(false);
   const damageCanvas = useRef<HTMLCanvasElement>(null);
   const signatureCanvas = useRef<HTMLCanvasElement>(null);
   const evidenceDeviceInput = useRef<HTMLInputElement>(null);
@@ -200,7 +202,7 @@ export function NewOrder({ onCreated, draftScope }: { onCreated: () => void; adv
   useEffect(() => {
     let active = true;
     const restore = async () => {
-      const [local, localMedia] = await Promise.all([localReceptionDraft(true, undefined, draftScope), localReceptionMedia(true, undefined, draftScope)]);
+      const [local, localMedia] = await Promise.all([borradorRecepcionLocal(true, undefined, draftScope), mediosRecepcionLocales(true, undefined, draftScope)]);
       try {
         const result = await solicitarApi<{ draft?: StoredReceptionDraft }>("/orders/reception-draft");
         const draft = result.draft;
@@ -210,7 +212,7 @@ export function NewOrder({ onCreated, draftScope }: { onCreated: () => void; adv
           setDiagnosisLegibility(draft.payload.diagnosisLegibility || "PENDIENTE"); setDiagnosisReviewState(draft.payload.diagnosisReviewState || "PENDIENTE_REVISION");
           setSignature(draft.payload.signature || ""); setReviewed(Boolean(draft.payload.reviewed)); setAccepted(Boolean(draft.payload.accepted));
           setStep(Math.min(draft.currentStep || 0, steps.length - 1)); setDraftRevision(draft.revision); setSyncState("saved");
-          void localReceptionDraft(false, draft, draftScope);
+          void borradorRecepcionLocal(false, draft, draftScope);
         } else if (active) setSyncState("saved");
       } catch {
         if (active && local) {
@@ -241,19 +243,19 @@ export function NewOrder({ onCreated, draftScope }: { onCreated: () => void; adv
     if (!draftReady) return;
     const snapshot = JSON.parse(serializedReceptionDraft) as Omit<StoredReceptionDraft, "revision">;
     if (skipInitialDraftSave.current) { skipInitialDraftSave.current = false; return; }
-    void localReceptionDraft(false, { ...snapshot, revision: draftRevision }, draftScope);
+    void borradorRecepcionLocal(false, { ...snapshot, revision: draftRevision }, draftScope);
     if (!navigator.onLine) { setSyncState("offline"); return; }
     const timer = window.setTimeout(() => {
       setSyncState("saving");
       solicitarApi<{ draft: StoredReceptionDraft }>("/orders/reception-draft", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...snapshot, revision: draftRevision }) })
-        .then(({ draft }) => { setDraftRevision(draft.revision); setSyncState("saved"); void localReceptionDraft(false, draft, draftScope); })
+        .then(({ draft }) => { setDraftRevision(draft.revision); setSyncState("saved"); void borradorRecepcionLocal(false, draft, draftScope); })
         .catch((error: Error & { status?: number }) => setSyncState(error.status === 409 ? "conflict" : "offline"));
     }, 900);
     return () => window.clearTimeout(timer);
   }, [serializedReceptionDraft, draftReady, syncRetry]);
   useEffect(() => {
     if (!draftReady) return;
-    void localReceptionMedia(false, { files: files.map((evidence) => evidence.file), diagnosisFile }, draftScope);
+    void mediosRecepcionLocales(false, { files: files.map((evidence) => evidence.file), diagnosisFile }, draftScope);
   }, [files, diagnosisFile, draftReady]);
   const selectedDamageBody =
     catalog?.bodyTypes.find((item) => item.id === Number(d.body))?.code || "V3";
@@ -336,7 +338,6 @@ export function NewOrder({ onCreated, draftScope }: { onCreated: () => void; adv
   }));
   const lookupLocalClient = async (document: string) => {
     if (!/^\d{8}$|^\d{11}$/.test(document)) return;
-    setLookupBusy("client");
     try {
       const { client } = await solicitarApi<{ client: ClientLookup | null }>(`/lookups/local/client/${document}`);
       if (client) {
@@ -345,14 +346,11 @@ export function NewOrder({ onCreated, draftScope }: { onCreated: () => void; adv
       }
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "No fue posible consultar los datos locales del cliente.");
-    } finally {
-      setLookupBusy(undefined);
     }
   };
   const lookupLocalVehicle = async (plate: string) => {
     const normalizedPlate = normalizePlate(plate);
     if (normalizedPlate.replace(/[^A-Z0-9]/g, "").length < 5) return;
-    setLookupBusy("vehicle");
     try {
       const { vehicle } = await solicitarApi<{ vehicle: VehicleLookup | null }>(`/lookups/local/vehicle/${encodeURIComponent(normalizedPlate)}`);
       if (vehicle) {
@@ -361,17 +359,16 @@ export function NewOrder({ onCreated, draftScope }: { onCreated: () => void; adv
       }
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "No fue posible consultar los datos locales del vehículo.");
-    } finally {
-      setLookupBusy(undefined);
     }
   };
   const lookupFactilizaClient = async () => {
+    if (consultandoDocumento) return;
     const document = d.document || "";
     if (!/^\d{8}$|^\d{11}$/.test(document)) {
       setMessage("Ingrese un DNI de 8 dígitos o RUC de 11 dígitos antes de consultar.");
       return;
     }
-    setLookupBusy("client");
+    setConsultandoDocumento(true);
     try {
       const { client } = await solicitarApi<{ client: ClientLookup }>(`/lookups/factiliza/client/${document}`);
       applyClientLookup(client);
@@ -379,16 +376,17 @@ export function NewOrder({ onCreated, draftScope }: { onCreated: () => void; adv
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "No fue posible consultar los datos del cliente.");
     } finally {
-      setLookupBusy(undefined);
+      setConsultandoDocumento(false);
     }
   };
   const lookupFactilizaVehicle = async () => {
+    if (consultandoPlaca) return;
     const plate = normalizePlate(d.plate || "");
     if (plate.replace(/[^A-Z0-9]/g, "").length < 5) {
       setMessage("Ingrese una placa válida antes de consultar.");
       return;
     }
-    setLookupBusy("vehicle");
+    setConsultandoPlaca(true);
     try {
       const { vehicle } = await solicitarApi<{ vehicle: VehicleLookup }>(`/lookups/factiliza/vehicle/${encodeURIComponent(plate)}`);
       applyVehicleLookup(vehicle);
@@ -396,7 +394,7 @@ export function NewOrder({ onCreated, draftScope }: { onCreated: () => void; adv
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "No fue posible consultar los datos del vehículo.");
     } finally {
-      setLookupBusy(undefined);
+      setConsultandoPlaca(false);
     }
   };
   const addEvidence = async (selected: File[]) => {
@@ -442,25 +440,42 @@ export function NewOrder({ onCreated, draftScope }: { onCreated: () => void; adv
   const formStep = () =>
     receptionStepOneSchema.safeParse({
       documentType: (d.document || "").length === 11 ? "RUC" : "DNI",
-      documentNumber: d.document,
-      fullName: d.client,
+      documentNumber: d.document || "",
+      fullName: d.client || "",
       phone: d.phone,
       email: d.email,
-      plate: d.plate,
+      plate: d.plate || "",
       modality: d.modality,
       claimNumber: d.claim,
       claimPendingReminder: d.claimPending === "true",
-      brand: d.brand,
-      model: d.model,
-      color: d.color,
+      brand: d.brand || "",
+      model: d.model || "",
+      color: d.color || "",
       colorType: d.colorType,
       year: d.year || undefined,
       vin: d.vin,
       mileage: d.mileage || undefined,
-      bodyTypeId: d.body,
+      bodyTypeId: d.body || "",
     });
+  const validacionDatos = step === 0 && revisarDatos ? formStep() : undefined;
+  const erroresDatos: Record<string, string> = {};
+  if (validacionDatos && !validacionDatos.success) {
+    for (const issue of validacionDatos.error.issues) {
+      const campo = issue.path[0];
+      if (typeof campo === "string") erroresDatos[campo] ??= issue.message;
+    }
+    if (d.modality && d.modality !== "PARTICULAR" && d.claimPending !== "true" && !d.claim?.trim()) {
+      erroresDatos.claimNumber = "Ingresa el número de siniestro o márcalo como pendiente.";
+    }
+  }
   const next = () => {
     if (step === 0) {
+      const result = formStep();
+      if (!result.success) {
+        setRevisarDatos(true);
+        setMessage("Revisa los campos marcados antes de continuar.");
+        return;
+      }
       const normalizedPlate = normalizePlate(d.plate || "");
       if (
         normalizedPlate.length >= 5 &&
@@ -470,11 +485,7 @@ export function NewOrder({ onCreated, draftScope }: { onCreated: () => void; adv
         )
       )
         return;
-      const result = formStep();
-      if (!result.success) {
-        setMessage(result.error.issues[0]?.message);
-        return;
-      }
+      setRevisarDatos(false);
       setD((current) => ({
         ...current,
         plate: result.data.plate,
@@ -576,6 +587,7 @@ export function NewOrder({ onCreated, draftScope }: { onCreated: () => void; adv
     }
     const stepOne = formStep();
     if (!createdOrder && !stepOne.success) {
+      setRevisarDatos(true);
       setStep(0);
       setMessage(stepOne.error.issues[0]?.message);
       return;
@@ -673,8 +685,8 @@ export function NewOrder({ onCreated, draftScope }: { onCreated: () => void; adv
       if (!order) return;
       await uploadPendingFiles(order);
       await solicitarApi("/orders/reception-draft", { method: "DELETE" }).catch(() => undefined);
-      await clearLocalReceptionDraft(draftScope);
-      await clearLocalReceptionMedia(draftScope);
+      await limpiarBorradorRecepcionLocal(draftScope);
+      await limpiarMediosRecepcionLocales(draftScope);
       setMessage(`Orden ${order.orderNumber} creada correctamente.`);
       setTimeout(onCreated, 800);
     } catch (error) {
@@ -716,6 +728,7 @@ export function NewOrder({ onCreated, draftScope }: { onCreated: () => void; adv
     if (!window.confirm(`Se borrarán los datos ingresados en el paso «${steps[step]}». ¿Desea continuar?`)) return;
 
     if (step === 0) {
+      setRevisarDatos(false);
       setD(initialReceptionData());
     } else if (step === 1) {
       setAnswers({});
@@ -763,6 +776,7 @@ export function NewOrder({ onCreated, draftScope }: { onCreated: () => void; adv
     signatureCanvas.current?.getContext("2d")?.clearRect(0, 0, signatureCanvas.current.width, signatureCanvas.current.height);
     stroke.current = [];
     setCameraTarget(undefined);
+    setRevisarDatos(false);
     setStep(0);
     setD(initialReceptionData());
     setAnswers({});
@@ -788,9 +802,9 @@ export function NewOrder({ onCreated, draftScope }: { onCreated: () => void; adv
     setDraftRevision(undefined);
     setSyncState(navigator.onLine ? "saved" : "offline");
     setMessage("Recepción reiniciada. Puede comenzar nuevamente desde el primer paso.");
-    void api("/orders/reception-draft", { method: "DELETE" }).catch(() => undefined);
-    void clearLocalReceptionDraft(draftScope);
-    void clearLocalReceptionMedia(draftScope);
+    void solicitarApi("/orders/reception-draft", { method: "DELETE" }).catch(() => undefined);
+    void limpiarBorradorRecepcionLocal(draftScope);
+    void limpiarMediosRecepcionLocales(draftScope);
   };
   return (
     <section className="wizard full-wizard">
@@ -814,23 +828,25 @@ export function NewOrder({ onCreated, draftScope }: { onCreated: () => void; adv
       {syncState === "conflict" && <div className="reception-sync-conflict"><span>Otro dispositivo guardó cambios antes que este. Recarga para ver la versión actual; los cambios locales permanecen en este dispositivo.</span><button type="button" className="btn small" onClick={() => window.location.reload()}>Recargar versión actual</button></div>}
       <div className="card wizard-card">
         {step === 0 && (
-          <DataStep
+          <PasoDatos
             d={d}
+            errores={erroresDatos}
             set={set}
             updateNumeric={updateNumeric}
             updateUpper={updateUpper}
             catalog={catalog}
-            lookupBusy={lookupBusy}
+            consultandoDocumento={consultandoDocumento}
+            consultandoPlaca={consultandoPlaca}
             onLocalClient={lookupLocalClient}
             onLocalVehicle={lookupLocalVehicle}
             onFactilizaClient={() => void lookupFactilizaClient()}
             onFactilizaVehicle={() => void lookupFactilizaVehicle()}
           />
         )}
-        {step === 1 && <ChecklistStep catalog={catalog} answers={answers} setAnswers={setAnswers} notes={notes} setNotes={setNotes} openChecklistCategory={openChecklistCategory} setOpenChecklistCategory={setOpenChecklistCategory} checklistUndo={checklistUndo} undoChecklistCategory={undoChecklistCategory} categories={categories} markCategoryConforming={markCategoryConforming} openChecklistNotes={openChecklistNotes} setOpenChecklistNotes={setOpenChecklistNotes} />}
-        {step === 2 && <ConsiderationsStep flagsSelected={flagsSelected} setFlagsSelected={setFlagsSelected} additionalConsideration={d.additionalConsideration || ""} setAdditionalConsideration={(value) => set("additionalConsideration", value)} />}
+        {step === 1 && <PasoListaVerificacion catalog={catalog} answers={answers} setAnswers={setAnswers} notes={notes} setNotes={setNotes} openChecklistCategory={openChecklistCategory} setOpenChecklistCategory={setOpenChecklistCategory} checklistUndo={checklistUndo} undoChecklistCategory={undoChecklistCategory} categories={categories} markCategoryConforming={markCategoryConforming} openChecklistNotes={openChecklistNotes} setOpenChecklistNotes={setOpenChecklistNotes} />}
+        {step === 2 && <PasoConsideraciones flagsSelected={flagsSelected} setFlagsSelected={setFlagsSelected} additionalConsideration={d.additionalConsideration || ""} setAdditionalConsideration={(value) => set("additionalConsideration", value)} />}
         {step === 3 && (
-          <DamageStep
+          <PasoDanos
             body={selectedDamageBody}
             damages={damages}
             expanded={damageExpanded}
@@ -889,8 +905,8 @@ export function NewOrder({ onCreated, draftScope }: { onCreated: () => void; adv
             canvas={damageCanvas}
           />
         )}
-        {step === 4 && <EvidenceStep files={files} setFiles={setFiles} openCamera={openCamera} evidenceDeviceInput={evidenceDeviceInput} addEvidence={addEvidence} diagnosisFile={diagnosisFile} setDiagnosisFile={setDiagnosisFile} setDiagnosisPreview={setDiagnosisPreview} diagnosisPreview={diagnosisPreview} openDiagnosisCamera={() => openCamera("diagnosis")} diagnosisDeviceInput={diagnosisDeviceInput} selectDiagnosis={selectDiagnosis} diagnosisLegibility={diagnosisLegibility} setDiagnosisLegibility={setDiagnosisLegibility} diagnosisReviewState={diagnosisReviewState} setDiagnosisReviewState={setDiagnosisReviewState} diagnosisPending={d.diagnosisPending === "true"} setDiagnosisPending={(value) => set("diagnosisPending", String(value))} />}
-        {step === 5 && <SummaryStep d={d} answers={answers} files={files} damages={damages} signatureCanvas={signatureCanvas} stroke={stroke} point={point} paint={paint} finishSignature={finishSignature} setSignature={setSignature} reviewed={reviewed} setReviewed={setReviewed} accepted={accepted} setAccepted={setAccepted} />}
+        {step === 4 && <PasoEvidencias files={files} setFiles={setFiles} openCamera={openCamera} evidenceDeviceInput={evidenceDeviceInput} addEvidence={addEvidence} diagnosisFile={diagnosisFile} setDiagnosisFile={setDiagnosisFile} setDiagnosisPreview={setDiagnosisPreview} diagnosisPreview={diagnosisPreview} openDiagnosisCamera={() => openCamera("diagnosis")} diagnosisDeviceInput={diagnosisDeviceInput} selectDiagnosis={selectDiagnosis} diagnosisLegibility={diagnosisLegibility} setDiagnosisLegibility={setDiagnosisLegibility} diagnosisReviewState={diagnosisReviewState} setDiagnosisReviewState={setDiagnosisReviewState} diagnosisPending={d.diagnosisPending === "true"} setDiagnosisPending={(value) => set("diagnosisPending", String(value))} />}
+        {step === 5 && <PasoResumen d={d} answers={answers} files={files} damages={damages} signatureCanvas={signatureCanvas} stroke={stroke} point={point} paint={paint} finishSignature={finishSignature} setSignature={setSignature} reviewed={reviewed} setReviewed={setReviewed} accepted={accepted} setAccepted={setAccepted} />}
       </div>
       {message && <p className="wizard-message" role="status">{message}</p>}
       <div className="wizard-actions">
@@ -930,7 +946,7 @@ function CameraCapture({ target, onCancel, onCapture }: { target: "evidence" | "
   const [message, setMessage] = useState("Abriendo cámara…");
   useEffect(() => {
     if (!video.current) return;
-    return startCamera(video.current, () => setMessage(""), () => setMessage("No fue posible usar la cámara. Revise el permiso del navegador o elija una imagen del dispositivo."));
+    return iniciarCamara(video.current, () => setMessage(""), () => setMessage("No fue posible usar la cámara. Revise el permiso del navegador o elija una imagen del dispositivo."));
   }, []);
   const takePhoto = () => {
     const source = video.current;
