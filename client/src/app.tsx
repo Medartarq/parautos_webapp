@@ -42,20 +42,23 @@ type ElementoPendienteOperativo = {
   plate: string;
   brand: string;
   model: string;
-  kind: "DIAGNOSIS_PENDING" | "QUOTE_PENDING";
+  kind: "DIAGNOSIS_PENDING" | "QUOTE_PENDING" | "CHECKLIST_PENDING";
 };
 type NotificacionesPendientesOperativas = {
   total: number;
   diagnosisCount?: number;
   quoteCount?: number;
+  checklistCount?: number;
   diagnosisPending: Omit<ElementoPendienteOperativo, "kind">[];
   quotePending: Omit<ElementoPendienteOperativo, "kind">[];
+  checklistPending: Omit<ElementoPendienteOperativo, "kind">[];
 };
 const elementosPendientes = (notifications: NotificacionesPendientesOperativas): ElementoPendienteOperativo[] => [
   ...notifications.diagnosisPending.map((item) => ({ ...item, kind: "DIAGNOSIS_PENDING" as const })),
   ...notifications.quotePending.map((item) => ({ ...item, kind: "QUOTE_PENDING" as const })),
+  ...notifications.checklistPending.map((item) => ({ ...item, kind: "CHECKLIST_PENDING" as const })),
 ];
-const notificacionesPendientesVacias: NotificacionesPendientesOperativas = { total: 0, diagnosisPending: [], quotePending: [] };
+const notificacionesPendientesVacias: NotificacionesPendientesOperativas = { total: 0, diagnosisPending: [], quotePending: [], checklistPending: [] };
 
 const syncLabels = { error: "Sin conexión", loading: "Sincronizando", synced: "Sincronizado" };
 const roleLabels: Record<CurrentUser["role"], string> = { SUPERADMINISTRADOR: "Superadministrador", ADMINISTRADOR: "Administrador", ASESOR: "Asesor" };
@@ -374,7 +377,7 @@ function ContenidoPanel({ user, onLogout, demoMode, demoAvailable }: Readonly<{
   };
   const openPending = (item: ElementoPendienteOperativo) => {
     setSelectedOrderId(item.id);
-    setSelectedOrderTab(item.kind === "DIAGNOSIS_PENDING" ? "reception" : "quotes");
+    setSelectedOrderTab(item.kind === "DIAGNOSIS_PENDING" || item.kind === "CHECKLIST_PENDING" ? "reception" : "quotes");
     setReminderOpen(false);
     changeRuta("orderDetail");
   };
@@ -704,7 +707,7 @@ function PanelNotificacionesOperativas({ notifications, onClose, onOpen }: Reado
   return <dialog open className="notifications-panel" aria-label="Pendientes operativos" onKeyDown={(event) => { if (event.key === "Escape") onClose(); }}>
     <header><div><strong>Pendientes operativos</strong><small>{notifications.total} por atender</small></div><button ref={closeButton} className="btn small" type="button" onClick={onClose} aria-label="Cerrar pendientes">×</button></header>
     {items.length ? <div className="notifications-list">{items.slice(0, 8).map((item) => <button key={`${item.kind}-${item.id}`} className={`notification-item ${item.kind === "DIAGNOSIS_PENDING" ? "operational-diagnosis" : "operational-quote"}`} onClick={() => onOpen(item)}>
-      <strong>{item.kind === "DIAGNOSIS_PENDING" ? "Diagnóstico pendiente de subir" : "Cotización pendiente de crear"}</strong><span>{item.orderNumber} · {item.plate} · {item.client}</span><small>{relativeDate(item.createdAt)}</small>
+      <strong>{item.kind === "DIAGNOSIS_PENDING" ? "Diagnóstico pendiente de subir" : item.kind === "CHECKLIST_PENDING" ? "Checklist pendiente de completar" : "Cotización pendiente de crear"}</strong><span>{item.orderNumber} · {item.plate} · {item.client}</span><small>{relativeDate(item.createdAt)}</small>
     </button>)}</div> : <p className="notification-empty">No hay pendientes operativos.</p>}
   </dialog>;
 }
@@ -718,7 +721,8 @@ function RecordatorioOperativo({ notifications, onClose, onView }: Readonly<{ no
   }, []);
   const diagnosisCount = notifications.diagnosisCount ?? notifications.diagnosisPending.length;
   const quoteCount = notifications.quoteCount ?? notifications.quotePending.length;
-  return <dialog ref={dialog} className="operational-reminder" aria-labelledby="operational-reminder-title" onCancel={onClose}><span className="reminder-icon" aria-hidden="true"><IconoCampana /></span><h2 id="operational-reminder-title">Tienes {notifications.total} pendiente{notifications.total === 1 ? "" : "s"} por atender</h2><p>{diagnosisCount} diagnóstico{diagnosisCount === 1 ? "" : "s"} por subir y {quoteCount} cotización{quoteCount === 1 ? "" : "es"} por crear.</p><div><button className="btn" type="button" onClick={onClose}>Continuar trabajando</button><button className="btn primary" type="button" onClick={onView}>Ver pendientes</button></div></dialog>;
+  const checklistCount = notifications.checklistCount ?? notifications.checklistPending.length;
+  return <dialog ref={dialog} className="operational-reminder" aria-labelledby="operational-reminder-title" onCancel={onClose}><span className="reminder-icon" aria-hidden="true"><IconoCampana /></span><h2 id="operational-reminder-title">Tienes {notifications.total} pendiente{notifications.total === 1 ? "" : "s"} por atender</h2><p>{diagnosisCount} diagnóstico{diagnosisCount === 1 ? "" : "s"} por subir, {quoteCount} cotización{quoteCount === 1 ? "" : "es"} por crear y {checklistCount} checklist por completar.</p><div><button className="btn" type="button" onClick={onClose}>Continuar trabajando</button><button className="btn primary" type="button" onClick={onView}>Ver pendientes</button></div></dialog>;
 }
 
 const obtenerSaludo = () => {
@@ -793,7 +797,7 @@ function InicioPanel({
           <i>Ver órdenes →</i>
         </button>
       )}
-      {pending.length > 0 && <section className="dashboard-operational-pending card"><header><div><h2>Pendientes operativos</h2><small>Diagnósticos y cotizaciones que requieren atención.</small></div><span className="status amber">{operationalPending.total}</span></header><div>{pending.slice(0, 5).map((item) => <button key={`${item.kind}-${item.id}`} className="dashboard-pending-item" onClick={() => onOpenPending(item)}><span className={item.kind === "DIAGNOSIS_PENDING" ? "operational-diagnosis" : "operational-quote"}>{item.kind === "DIAGNOSIS_PENDING" ? "Diagnóstico pendiente" : "Cotización pendiente"}</span><strong>{item.orderNumber} · {item.plate}</strong><small>{item.client} · {relativeDate(item.createdAt)}</small></button>)}</div></section>}
+      {pending.length > 0 && <section className="dashboard-operational-pending card"><header><div><h2>Pendientes operativos</h2><small>Diagnósticos, checklists y cotizaciones que requieren atención.</small></div><span className="status amber">{operationalPending.total}</span></header><div>{pending.slice(0, 5).map((item) => <button key={`${item.kind}-${item.id}`} className="dashboard-pending-item" onClick={() => onOpenPending(item)}><span className={item.kind === "DIAGNOSIS_PENDING" ? "operational-diagnosis" : "operational-quote"}>{item.kind === "DIAGNOSIS_PENDING" ? "Diagnóstico pendiente" : item.kind === "CHECKLIST_PENDING" ? "Checklist pendiente" : "Cotización pendiente"}</span><strong>{item.orderNumber} · {item.plate}</strong><small>{item.client} · {relativeDate(item.createdAt)}</small></button>)}</div></section>}
       <div className="dashboard-columns">
         <section className="card">
           <header>

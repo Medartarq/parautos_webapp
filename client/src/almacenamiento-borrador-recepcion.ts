@@ -1,6 +1,6 @@
 type Point = { u: number; v: number };
 type Damage = { body: "V1" | "V2" | "V3" | "V4"; view: "01" | "02" | "03" | "04" | "05"; path: Point[] };
-type ReceptionDraftPayload = { d: Record<string, string>; answers: Record<number, "SI" | "NO">; notes: Record<number, string>; flagsSelected: string[]; damages: Damage[]; view: Damage["view"]; diagnosisLegibility: "PENDIENTE" | "LEGIBLE" | "ILEGIBLE"; diagnosisReviewState: "PENDIENTE_REVISION" | "REVISADA"; signature: string; reviewed: boolean; accepted: boolean };
+type ReceptionDraftPayload = { d: Record<string, string>; answers: Record<number, "SI" | "NO">; notes: Record<number, string>; flagsSelected: string[]; damages: Damage[]; view: Damage["view"]; diagnosisLegibility: "PENDIENTE" | "LEGIBLE" | "ILEGIBLE"; diagnosisReviewState: "PENDIENTE_REVISION" | "REVISADA"; signature: string; reviewed: boolean; checklistPending?: boolean; checklistPendingConsent?: boolean; accepted: boolean };
 type StoredReceptionDraft = { revision?: number; currentStep: number; payload: ReceptionDraftPayload };
 type StoredReceptionMedia = { files: File[]; diagnosisFile?: File };
 

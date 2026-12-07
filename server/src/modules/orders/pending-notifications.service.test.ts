@@ -30,13 +30,15 @@ describe("operational pending notifications", () => {
       total: 3,
       diagnosisCount: 1,
       quoteCount: 2,
+      checklistCount: 0,
       diagnosisPending: [{ id: 7, orderNumber: "OS-2026-00007", plate: "ABC123" }],
       quotePending: [
         { id: 8, orderNumber: "OS-2026-00008", plate: "DEF456" },
         { id: 9, orderNumber: "OS-2026-00009", plate: "GHI789" },
       ],
+      checklistPending: [],
     });
-    expect(database.pool.query).toHaveBeenCalledTimes(2);
+    expect(database.pool.query).toHaveBeenCalledTimes(3);
     expect(String(database.pool.query.mock.calls[0][0])).toContain("diagnosis_pending_reminder = 1");
     expect(String(database.pool.query.mock.calls[1][0])).toContain("NOT EXISTS (SELECT 1 FROM quote_versions");
   });

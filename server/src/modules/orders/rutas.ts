@@ -40,6 +40,7 @@ import {
   cancelOrderAsSuperadmin,
   revertOrderToPendingAsSuperadmin,
   resetOrderAsSuperadmin,
+  completePendingChecklist,
 } from "./servicio.js";
 
 export const enrutadorOrdenes = Router();
@@ -78,6 +79,19 @@ enrutadorOrdenes.patch("/:orderId/claim", async (request, response) => {
     throw new AppError(400, "INVALID_ORDER", "La orden no es válida.");
   const claimNumber = z.string().trim().min(1).max(60).parse(request.body.claimNumber);
   await completePendingClaim(orderId, claimNumber, request.currentUser!.id, request.requestId, request.ip, request.get("user-agent"));
+  response.status(204).end();
+});
+const checklistCompletionSchema = z.object({
+  checklist: z.array(z.object({
+    itemId: z.coerce.number().int().positive(),
+    answer: z.enum(["SI", "NO"]),
+    observation: z.string().trim().max(300).optional(),
+  })),
+});
+enrutadorOrdenes.put("/:orderId/reception/checklist", async (request, response) => {
+  const orderId = Number(request.params.orderId);
+  if (!Number.isSafeInteger(orderId) || orderId < 1) throw new AppError(400, "INVALID_ORDER", "La orden no es válida.");
+  await completePendingChecklist(orderId, checklistCompletionSchema.parse(request.body).checklist, request.currentUser!.id, request.requestId, request.ip, request.get("user-agent"));
   response.status(204).end();
 });
 enrutadorOrdenes.patch("/:orderId/operational-data", async (request, response) => {

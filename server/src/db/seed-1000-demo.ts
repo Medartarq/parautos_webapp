@@ -212,7 +212,7 @@ async function seedOneCase(context: SeedContext, index: number): Promise<SeedOut
       diagnosis: DIAGNOSES[index % DIAGNOSES.length],
       diagnosisLegibility: "LEGIBLE",
       diagnosisReviewState: "REVISADA",
-      checklistReviewed: true,
+      checklistReviewed: true, checklistPending: false, checklistPendingConsent: false,
       signature: SIGNATURE,
       checklist: checklistAnswersFor(context.checklist),
       acceptedTerms: true,

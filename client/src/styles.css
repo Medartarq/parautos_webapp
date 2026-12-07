@@ -5288,6 +5288,91 @@ a:visited {
 .users-form-grid small.form-error {
   color: #b42318;
 }
+.checklist-pending-toggle,
+.checklist-consent {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-top: 16px;
+  padding: 13px 15px;
+  border: 1px solid #f5c26b;
+  border-radius: 10px;
+  background: #fffbeb;
+  color: #7c4a03;
+}
+.checklist-pending-toggle input,
+.checklist-consent input {
+  margin-top: 3px;
+}
+.checklist-pending-toggle span,
+.checklist-consent span {
+  display: grid;
+  gap: 3px;
+}
+.checklist-pending-toggle small,
+.checklist-consent small {
+  color: #8a6a2b;
+}
+.reception-checklist-pending-editor {
+  border-left: 3px solid #f59e0b;
+}
+.reception-checklist-pending-editor > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.reception-checklist-edit {
+  display: grid;
+  gap: 16px;
+  padding: 16px;
+}
+.reception-checklist-edit section {
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.reception-checklist-edit h3 {
+  margin: 0;
+  padding: 11px 14px;
+  background: #f8fafc;
+  font-size: 14px;
+}
+.reception-checklist-edit-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 12px;
+  align-items: center;
+  padding: 11px 14px;
+  border-top: 1px solid var(--line);
+}
+.reception-checklist-edit-row > div:first-child {
+  display: grid;
+  gap: 7px;
+}
+.reception-checklist-edit-row input {
+  min-height: 34px;
+  padding: 7px 9px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  font: inherit;
+}
+.reception-checklist-edit-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+@media (max-width: 700px) {
+  .reception-checklist-pending-editor > header,
+  .reception-checklist-edit-row {
+    align-items: stretch;
+    grid-template-columns: 1fr;
+    flex-direction: column;
+  }
+  .reception-checklist-pending-editor > header {
+    display: grid;
+  }
+}
 .users-edit-overlay {
   position: fixed;
   inset: 0;

@@ -46,6 +46,8 @@ type ReceptionDraftPayload = {
   diagnosisReviewState: "PENDIENTE_REVISION" | "REVISADA";
   signature: string;
   reviewed: boolean;
+  checklistPending: boolean;
+  checklistPendingConsent: boolean;
   accepted: boolean;
 };
 type StoredReceptionDraft = { revision?: number; currentStep: number; payload: ReceptionDraftPayload };
@@ -107,6 +109,8 @@ export function NuevaOrden({ onCreated, draftScope, demoMode }: { onCreated: () 
   >("PENDIENTE_REVISION");
   const [signature, setSignature] = useState("");
   const [reviewed, setReviewed] = useState(false);
+  const [checklistPending, setChecklistPending] = useState(false);
+  const [checklistPendingConsent, setChecklistPendingConsent] = useState(false);
   const [accepted, setAccepted] = useState(false);
   const [message, setMessage] = useState<string>();
   const [saving, setSaving] = useState(false);
@@ -197,6 +201,8 @@ export function NuevaOrden({ onCreated, draftScope, demoMode }: { onCreated: () 
         "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScL5wQAAAABJRU5ErkJggg==",
       );
       setReviewed(true);
+      setChecklistPending(false);
+      setChecklistPendingConsent(false);
       setAccepted(true);
       setMessage(
         "Datos de demostración cargados. Revisa los seis pasos antes de crear la orden.",
@@ -206,7 +212,7 @@ export function NuevaOrden({ onCreated, draftScope, demoMode }: { onCreated: () 
     window.addEventListener("parautos:fill-demo", loadDemo);
     return () => window.removeEventListener("parautos:fill-demo", loadDemo);
   }, [catalog]);
-  const receptionPayload: ReceptionDraftPayload = { d, answers, notes, flagsSelected, damages, view, diagnosisLegibility, diagnosisReviewState, signature, reviewed, accepted };
+  const receptionPayload: ReceptionDraftPayload = { d, answers, notes, flagsSelected, damages, view, diagnosisLegibility, diagnosisReviewState, signature, reviewed, checklistPending, checklistPendingConsent, accepted };
   const serializedReceptionDraft = JSON.stringify({ currentStep: step, payload: receptionPayload });
   useEffect(() => {
     let active = true;
@@ -219,7 +225,7 @@ export function NuevaOrden({ onCreated, draftScope, demoMode }: { onCreated: () 
           setD(draft.payload.d || {}); setAnswers(draft.payload.answers || {}); setNotes(draft.payload.notes || {});
           setFlagsSelected(draft.payload.flagsSelected || []); setDamages(draft.payload.damages || []); setView(draft.payload.view || "01");
           setDiagnosisLegibility(draft.payload.diagnosisLegibility || "PENDIENTE"); setDiagnosisReviewState(draft.payload.diagnosisReviewState || "PENDIENTE_REVISION");
-          setSignature(draft.payload.signature || ""); setReviewed(Boolean(draft.payload.reviewed)); setAccepted(Boolean(draft.payload.accepted));
+          setSignature(draft.payload.signature || ""); setReviewed(Boolean(draft.payload.reviewed)); setChecklistPending(Boolean(draft.payload.checklistPending)); setChecklistPendingConsent(Boolean(draft.payload.checklistPendingConsent)); setAccepted(Boolean(draft.payload.accepted));
           setStep(Math.min(draft.currentStep || 0, steps.length - 1)); setDraftRevision(draft.revision); setSyncState("saved");
           void borradorRecepcionLocal(false, draft, draftScope);
         } else if (active) setSyncState("saved");
@@ -228,7 +234,7 @@ export function NuevaOrden({ onCreated, draftScope, demoMode }: { onCreated: () 
           setD(local.payload.d || {}); setAnswers(local.payload.answers || {}); setNotes(local.payload.notes || {});
           setFlagsSelected(local.payload.flagsSelected || []); setDamages(local.payload.damages || []); setView(local.payload.view || "01");
           setDiagnosisLegibility(local.payload.diagnosisLegibility || "PENDIENTE"); setDiagnosisReviewState(local.payload.diagnosisReviewState || "PENDIENTE_REVISION");
-          setSignature(local.payload.signature || ""); setReviewed(Boolean(local.payload.reviewed)); setAccepted(Boolean(local.payload.accepted));
+          setSignature(local.payload.signature || ""); setReviewed(Boolean(local.payload.reviewed)); setChecklistPending(Boolean(local.payload.checklistPending)); setChecklistPendingConsent(Boolean(local.payload.checklistPendingConsent)); setAccepted(Boolean(local.payload.accepted));
           setStep(Math.min(local.currentStep || 0, steps.length - 1)); setDraftRevision(local.revision); setSyncState("offline");
         } else if (active) setSyncState("offline");
       } finally {
@@ -524,7 +530,7 @@ export function NuevaOrden({ onCreated, draftScope, demoMode }: { onCreated: () 
     if (
       step === 1 &&
       catalog &&
-      Object.keys(answers).length !== catalog.checklist.length
+       !checklistPending && Object.keys(answers).length !== catalog.checklist.length
     ) {
       setMessage("Responda los 44 ítems del checklist.");
       return;
@@ -597,7 +603,7 @@ export function NuevaOrden({ onCreated, draftScope, demoMode }: { onCreated: () 
     }
   }
   async function submit() {
-    if (!catalog || !reviewed || !accepted || !signature) {
+    if (!catalog || (!reviewed && !checklistPending) || (checklistPending && !checklistPendingConsent) || !accepted || !signature) {
       setMessage(
         "Confirme la revisión, aceptación y firma antes de crear la orden.",
       );
@@ -610,7 +616,7 @@ export function NuevaOrden({ onCreated, draftScope, demoMode }: { onCreated: () 
       setMessage(stepOne.error.issues[0]?.message);
       return;
     }
-    if (!createdOrder && catalog.checklist.some((item) => !answers[item.id])) {
+    if (!createdOrder && !checklistPending && catalog.checklist.some((item) => !answers[item.id])) {
       setStep(1);
       setMessage("Responda todos los ítems del checklist antes de crear la orden.");
       return;
@@ -655,9 +661,11 @@ export function NuevaOrden({ onCreated, draftScope, demoMode }: { onCreated: () 
           diagnosisLegibility,
           diagnosisReviewState,
           checklistReviewed: reviewed,
+          checklistPending,
+          checklistPendingConsent,
           signature,
           acceptedTerms: accepted,
-          checklist: catalog.checklist.map((item) => ({
+           checklist: catalog.checklist.filter((item) => answers[item.id]).map((item) => ({
             itemId: item.id,
             answer: answers[item.id],
             observation: notes[item.id] || undefined,
@@ -863,8 +871,8 @@ export function NuevaOrden({ onCreated, draftScope, demoMode }: { onCreated: () 
             onFactilizaVehicle={() => void lookupFactilizaVehicle()}
           />
         )}
-        {step === 1 && <PasoListaVerificacion catalog={catalog} answers={answers} setAnswers={setAnswers} notes={notes} setNotes={setNotes} openChecklistCategory={openChecklistCategory} setOpenChecklistCategory={setOpenChecklistCategory} checklistUndo={checklistUndo} undoChecklistCategory={undoChecklistCategory} categories={categories} markCategoryConforming={markCategoryConforming} openChecklistNotes={openChecklistNotes} setOpenChecklistNotes={setOpenChecklistNotes} />}
-        {step === 2 && <PasoConsideraciones flagsSelected={flagsSelected} setFlagsSelected={setFlagsSelected} additionalConsideration={d.additionalConsideration || ""} setAdditionalConsideration={(value) => set("additionalConsideration", value)} />}
+        {step === 1 && <PasoListaVerificacion catalog={catalog} answers={answers} setAnswers={setAnswers} notes={notes} setNotes={setNotes} openChecklistCategory={openChecklistCategory} setOpenChecklistCategory={setOpenChecklistCategory} checklistUndo={checklistUndo} undoChecklistCategory={undoChecklistCategory} categories={categories} markCategoryConforming={markCategoryConforming} openChecklistNotes={openChecklistNotes} setOpenChecklistNotes={setOpenChecklistNotes} checklistPending={checklistPending} setChecklistPending={(value) => { setChecklistPending(value); if (!value) setChecklistPendingConsent(false); }} />}
+        {step === 2 && <PasoConsideraciones flagsSelected={flagsSelected} setFlagsSelected={setFlagsSelected} additionalConsideration={d.additionalConsideration || ""} setAdditionalConsideration={(value) => set("additionalConsideration", value)} checklistPending={checklistPending} checklistPendingConsent={checklistPendingConsent} setChecklistPendingConsent={setChecklistPendingConsent} />}
         {step === 3 && (
           <PasoDanos
             body={selectedDamageBody}

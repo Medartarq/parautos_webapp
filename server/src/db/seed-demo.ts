@@ -66,7 +66,7 @@ export async function seedDemo(): Promise<void> {
       client: { documentType: "DNI", documentNumber: demo.document, fullName: demo.client, phone: "999888777", email: `${demo.plate.toLowerCase()}@demo.parautos.pe` },
       vehicle: { plate: demo.plate, brand: demo.brand, model: demo.model, year: 2024, vin: `DEM${demo.document}PARAUT`, color: demo.color, colorType: "CATALOGO", bodyTypeId: bodyTypes[0].id },
       modality: demo.modality, claimNumber: demo.claim, claimPendingReminder: false, diagnosisPendingReminder: false,
-      mileage: 18500, fuelLevel: 50, considerations: ["Orden generada para recorrido demostrativo"], damages: [], diagnosis: demo.diagnosis, diagnosisLegibility: "LEGIBLE", diagnosisReviewState: "REVISADA", checklistReviewed: true,
+      mileage: 18500, fuelLevel: 50, considerations: ["Orden generada para recorrido demostrativo"], damages: [], diagnosis: demo.diagnosis, diagnosisLegibility: "LEGIBLE", diagnosisReviewState: "REVISADA", checklistReviewed: true, checklistPending: false, checklistPendingConsent: false,
       signature: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScL5wQAAAABJRU5ErkJggg==",
       checklist: checklist.map((item, index) => ({ itemId: item.id, answer: index % 9 === 0 ? "NO" as const : "SI" as const, observation: index % 9 === 0 ? "Revisar durante la reparación" : undefined })), acceptedTerms: true,
     }, actorId, `demo-${demo.plate}`, "127.0.0.1", "PARAUTOS demo seed");

@@ -87,14 +87,14 @@ export async function createOrder(
   const expected = new Set(activeChecklist.map((item) => Number(item.id)));
   const received = new Set(input.checklist.map((item) => item.itemId));
   if (
-    input.checklist.length !== expected.size ||
-    expected.size !== received.size ||
-    [...expected].some((id) => !received.has(id))
+    received.size !== input.checklist.length ||
+    [...received].some((id) => !expected.has(id)) ||
+    (!input.checklistPending && (input.checklist.length !== expected.size || expected.size !== received.size || [...expected].some((id) => !received.has(id))))
   ) {
     throw new AppError(
       400,
       "CHECKLIST_INCOMPLETE",
-      "Debe responder los 44 items del checklist.",
+      "Debe responder todos los ítems del checklist o dejarlo pendiente con consentimiento.",
     );
   }
   if (input.claimPendingReminder && input.claimNumber)
@@ -113,11 +113,11 @@ export async function createOrder(
       "CLAIM_REQUIRED",
       "El numero de siniestro es obligatorio para aseguradoras.",
     );
-  if (!input.checklistReviewed || !input.signature)
+  if ((!input.checklistPending && !input.checklistReviewed) || !input.signature)
     throw new AppError(
       400,
       "RECEPTION_CONFIRMATION_REQUIRED",
-      "Debe revisar el checklist y registrar la firma.",
+      "Debe revisar el checklist o registrar el consentimiento de pendiente y firmar.",
     );
 
   const connection = await pool.getConnection();
@@ -214,7 +214,7 @@ export async function createOrder(
       [orderNumber, orderId],
     );
     const reception = await connection.query<{ insertId: number }>(
-      "INSERT INTO receptions (order_id, advisor_user_id, mileage, fuel_level, considerations, diagnosis, diagnosis_legibility, diagnosis_review_state, checklist_reviewed_at, accepted_terms) VALUES (?, ?, ?, ?, ?, ?, ?, ?, UTC_TIMESTAMP(6), 1)",
+      "INSERT INTO receptions (order_id, advisor_user_id, mileage, fuel_level, considerations, diagnosis, diagnosis_legibility, diagnosis_review_state, checklist_reviewed_at, checklist_pending, checklist_pending_consent_at, accepted_terms) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)",
       [
         orderId,
         advisorId,
@@ -224,6 +224,9 @@ export async function createOrder(
         input.diagnosis || null,
         input.diagnosisLegibility,
         input.diagnosisReviewState,
+        input.checklistPending ? null : new Date(),
+        input.checklistPending ? 1 : 0,
+        input.checklistPending ? new Date() : null,
       ],
     );
     const receptionId = Number(reception.insertId);
@@ -277,11 +280,12 @@ export async function listOrders(repository: OrdersListRepository = mariaDbOrder
 }
 
 export async function getOperationalPendingNotifications(repository: OrdersNavigationRepository = mariaDbOrdersNavigationRepository) {
-  const [diagnosisPending, quotePending] = await repository.pendingNotifications();
+  const [diagnosisPending, quotePending, checklistPending = []] = await repository.pendingNotifications();
   const diagnosisCount = Number(diagnosisPending[0]?.groupTotal ?? diagnosisPending.length);
   const quoteCount = Number(quotePending[0]?.groupTotal ?? quotePending.length);
+  const checklistCount = Number(checklistPending[0]?.groupTotal ?? checklistPending.length);
   const clean = (rows: any[]) => rows.map(({ groupTotal: _total, ...row }) => row);
-  return { total: diagnosisCount + quoteCount, diagnosisCount, quoteCount, diagnosisPending: clean(diagnosisPending), quotePending: clean(quotePending.slice(0, Math.max(0, 8 - diagnosisPending.length))) };
+  return { total: diagnosisCount + quoteCount + checklistCount, diagnosisCount, quoteCount, checklistCount, diagnosisPending: clean(diagnosisPending), quotePending: clean(quotePending.slice(0, Math.max(0, 8 - diagnosisPending.length))), checklistPending: clean(checklistPending.slice(0, Math.max(0, 8 - diagnosisPending.length - quotePending.length))) };
 }
 
 export async function getOrderDetail(orderId: number, repository: OrderDetailRepository = mariaDbOrderDetailRepository) {
@@ -299,6 +303,60 @@ export async function getOrderDetail(orderId: number, repository: OrderDetailRep
   ]);
   const receptionSnapshot = snapshot ? { ...snapshot, payload: typeof snapshot.payload === "string" ? JSON.parse(snapshot.payload) : snapshot.payload } : null;
   return { ...order, year: order.year == null ? undefined : Number(order.year), reception, checklist, damages, attachments, history, receptionSnapshot };
+}
+
+export async function completePendingChecklist(
+  orderId: number,
+  checklist: Array<{ itemId: number; answer: "SI" | "NO"; observation?: string }>,
+  actorUserId: number,
+  requestId: string,
+  ipAddress?: string,
+  userAgent?: string,
+) {
+  const connection = await getPool().getConnection();
+  let failed = true;
+  try {
+    await connection.beginTransaction();
+    const orders = await connection.query<Array<{ internalStatus: string }>>(
+      "SELECT internal_status AS internalStatus FROM service_orders WHERE id = ? FOR UPDATE",
+      [orderId],
+    );
+    if (!orders[0]) throw new AppError(404, "ORDER_NOT_FOUND", "La orden no existe.");
+    if (["ENTREGADA", "CANCELADA"].includes(orders[0].internalStatus))
+      throw new AppError(409, "CHECKLIST_NOT_EDITABLE", "El checklist no puede modificarse en una orden entregada o cancelada.");
+    const receptions = await connection.query<Array<{ id: number; checklistPending: number }>>(
+      "SELECT id, checklist_pending AS checklistPending FROM receptions WHERE order_id = ? FOR UPDATE",
+      [orderId],
+    );
+    const reception = receptions[0];
+    if (!reception) throw new AppError(409, "RECEPTION_NOT_FOUND", "La orden no tiene una recepción registrada.");
+    if (!reception.checklistPending)
+      throw new AppError(409, "CHECKLIST_ALREADY_COMPLETED", "El checklist de esta orden ya fue completado.");
+    const expected = await connection.query<Array<{ id: number }>>(
+      "SELECT id FROM checklist_items WHERE active = 1 ORDER BY id",
+    );
+    const ids = new Set(checklist.map((item) => item.itemId));
+    if (ids.size !== checklist.length || ids.size !== expected.length || expected.some((item) => !ids.has(Number(item.id))))
+      throw new AppError(400, "CHECKLIST_INCOMPLETE", "Debe responder todos los ítems activos del checklist.");
+    await connection.query("DELETE FROM checklist_answers WHERE reception_id = ?", [reception.id]);
+    for (const item of checklist)
+      await connection.query(
+        "INSERT INTO checklist_answers (reception_id, item_id, answer, observation) VALUES (?, ?, ?, ?)",
+        [reception.id, item.itemId, item.answer, item.observation?.trim() || null],
+      );
+    await connection.query(
+      "UPDATE receptions SET checklist_pending = 0, checklist_pending_consent_at = NULL, checklist_reviewed_at = UTC_TIMESTAMP(6) WHERE id = ?",
+      [reception.id],
+    );
+    await connection.query(
+      "INSERT INTO audit_events (actor_user_id, entity, record_id, action, previous_data, new_data, request_id, ip_address, user_agent) VALUES (?, 'service_order', ?, 'CHECKLIST_COMPLETED_LATER', JSON_OBJECT('checklistPending', true), JSON_OBJECT('checklistPending', false, 'items', ?), ?, ?, ?, ?)",
+      [actorUserId, String(orderId), checklist.length, requestId, ipAddress ?? null, userAgent ?? null],
+    );
+    await connection.commit();
+    failed = false;
+  } finally {
+    try { if (failed) await connection.rollback(); } finally { await releaseConnection(connection); }
+  }
 }
 
 export async function correctOperationalData(

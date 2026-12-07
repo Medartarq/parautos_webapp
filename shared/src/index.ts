@@ -288,7 +288,9 @@ export const createOrderSchema = z
     diagnosisReviewState: z
       .enum(["PENDIENTE_REVISION", "REVISADA"])
       .default("PENDIENTE_REVISION"),
-    checklistReviewed: z.literal(true),
+    checklistReviewed: z.boolean().default(false),
+    checklistPending: z.boolean().default(false),
+    checklistPendingConsent: z.boolean().default(false),
     signature: z.string().regex(/^data:image\/png;base64,[A-Za-z0-9+/=]+$/),
     checklist: z.array(
       z.object({
@@ -300,6 +302,27 @@ export const createOrderSchema = z
     acceptedTerms: z.literal(true),
   })
   .superRefine((value, context) => {
+    if (value.checklistPending) {
+      if (!value.checklistPendingConsent)
+        context.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["checklistPendingConsent"],
+          message: "Debe registrar el consentimiento del cliente para dejar el inventario pendiente.",
+        });
+    } else {
+      if (!value.checklistReviewed)
+        context.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["checklistReviewed"],
+          message: "Debe revisar el checklist antes de crear la orden.",
+        });
+      if (!value.checklist.length)
+        context.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["checklist"],
+          message: "Debe responder el checklist o dejarlo pendiente con consentimiento.",
+        });
+    }
     const validation = receptionStepOneSchema.safeParse({
       documentType: value.client.documentType,
       documentNumber: value.client.documentNumber,

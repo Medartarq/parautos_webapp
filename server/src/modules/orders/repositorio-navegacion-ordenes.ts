@@ -1,6 +1,6 @@
 import { snapshotIdentityColumn } from "./captura-recepcion.js";
 import { getPool } from "../../db/pool.js";
-export interface OrdersNavigationRepository { pendingClaims(): Promise<{ pendingClaims: number }[]>; pendingNotifications(): Promise<[any[], any[]]>; }
+export interface OrdersNavigationRepository { pendingClaims(): Promise<{ pendingClaims: number }[]>; pendingNotifications(): Promise<[any[], any[], any[]]>; }
 export const mariaDbOrdersNavigationRepository: OrdersNavigationRepository = {
   pendingClaims: () => getPool().query<{ pendingClaims: number }[]>("SELECT COUNT(*) AS pendingClaims FROM service_orders WHERE claim_pending_reminder = 1 AND internal_status NOT IN ('ENTREGADA', 'CANCELADA')"),
   pendingNotifications: () => {
@@ -9,6 +9,7 @@ export const mariaDbOrdersNavigationRepository: OrdersNavigationRepository = {
     return Promise.all([
       getPool().query<any[]>(`SELECT ${columns} ${joins} WHERE o.diagnosis_pending_reminder = 1 AND o.internal_status NOT IN ('ENTREGADA', 'CANCELADA') ORDER BY o.created_at ASC, o.id ASC LIMIT 8`),
       getPool().query<any[]>(`SELECT ${columns} ${joins} WHERE o.diagnosis_pending_reminder = 0 AND o.internal_status = 'COTIZACION_PENDIENTE' AND NOT EXISTS (SELECT 1 FROM quote_versions q WHERE q.order_id = o.id) ORDER BY o.created_at ASC, o.id ASC LIMIT 8`),
+      getPool().query<any[]>(`SELECT ${columns} ${joins} JOIN receptions r ON r.order_id = o.id WHERE r.checklist_pending = 1 AND o.internal_status NOT IN ('ENTREGADA', 'CANCELADA') ORDER BY o.created_at ASC, o.id ASC LIMIT 8`),
     ]);
   },
 };
