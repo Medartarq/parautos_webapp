@@ -5,7 +5,8 @@ import { AppError } from "../../errors/app-error.js";
 import { requireAuthentication, requireRoles } from "../../middleware/auth.js";
 import { findFactilizaClient, findFactilizaVehicle, findLocalClient, findLocalVehicle } from "./service.js";
 
-const documentSchema = z.string().regex(/^\d{8}$|^\d{11}$/);
+const documentSchema = z.string().regex(/^[A-Z0-9]{9,12}$|^\d{8}$/);
+const documentTypeSchema = z.enum(["DNI", "RUC", "CE"]).optional();
 const plateSchema = z.string().trim().min(5).max(16);
 
 function document(request: import("express").Request): string { return documentSchema.parse(request.params.document); }
@@ -17,7 +18,7 @@ function plate(request: import("express").Request): string {
 
 export const lookupsRouter = Router();
 lookupsRouter.use(requireAuthentication, requireRoles("SUPERADMINISTRADOR", "ADMINISTRADOR", "ASESOR"));
-lookupsRouter.get("/local/client/:document", async (request, response) => response.json({ client: await findLocalClient(document(request)) || null }));
+lookupsRouter.get("/local/client/:document", async (request, response) => response.json({ client: await findLocalClient(document(request), documentTypeSchema.parse(request.query.type)) || null }));
 lookupsRouter.get("/local/vehicle/:plate", async (request, response) => response.json({ vehicle: await findLocalVehicle(plate(request)) || null }));
 lookupsRouter.get("/factiliza/client/:document", async (request, response) => response.json({ client: await findFactilizaClient(document(request), request.requestId) }));
 lookupsRouter.get("/factiliza/vehicle/:plate", async (request, response) => response.json({ vehicle: await findFactilizaVehicle(plate(request), request.requestId) }));

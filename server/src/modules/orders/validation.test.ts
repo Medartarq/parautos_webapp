@@ -30,6 +30,14 @@ describe("reception step-one validation", () => {
     expect(receptionStepOneSchema.safeParse({ ...valid, modality: "QUALITAS", claimNumber: "", claimPendingReminder: false }).success).toBe(false);
   });
 
+  it("accepts a foreign resident card as uppercase alphanumeric text", () => {
+    const result = receptionStepOneSchema.safeParse({ ...valid, documentType: "CE", documentNumber: "00abc1234" });
+    expect(result.success).toBe(true);
+    if (result.success) expect(result.data.documentNumber).toBe("00ABC1234");
+    expect(receptionStepOneSchema.safeParse({ ...valid, documentType: "CE", documentNumber: "ABC-12345" }).success).toBe(false);
+    expect(receptionStepOneSchema.safeParse({ ...valid, documentType: "CE", documentNumber: "ABC12345" }).success).toBe(false);
+  });
+
   it("formats the known plate variants from the prototype", () => {
     expect(normalizePlate("e abc789")).toBe("E ABC-789");
     expect(normalizePlate("cd0123")).toBe("CD-0123");

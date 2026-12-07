@@ -9,14 +9,14 @@ type FactilizaDni = { nombre_completo?: string };
 type FactilizaRuc = { nombre_o_razon_social?: string };
 type FactilizaVehicle = { placa?: string; marca?: string; modelo?: string; color?: string; vin?: string };
 
-export type ClientLookup = { documentType: "DNI" | "RUC"; documentNumber: string; fullName: string; phone?: string; email?: string };
+export type ClientLookup = { documentType: "DNI" | "RUC" | "CE"; documentNumber: string; fullName: string; phone?: string; email?: string };
 export type VehicleLookup = { plate: string; brand: string; model: string; color: string; colorType: "CATALOGO" | "PERSONALIZADO"; year?: number; vin?: string; bodyTypeId?: number };
 
-export async function findLocalClient(documentNumber: string): Promise<ClientLookup | undefined> {
-  const documentType = documentNumber.length === 8 ? "DNI" : "RUC";
-  const rows = await getPool().query<Array<{ documentType: "DNI" | "RUC"; documentNumber: string; fullName: string; phone: string | null; email: string | null }>>(
+export async function findLocalClient(documentNumber: string, documentType?: "DNI" | "RUC" | "CE"): Promise<ClientLookup | undefined> {
+  const resolvedType = documentType || (documentNumber.length === 8 ? "DNI" : "RUC");
+  const rows = await getPool().query<Array<{ documentType: "DNI" | "RUC" | "CE"; documentNumber: string; fullName: string; phone: string | null; email: string | null }>>(
     "SELECT document_type AS documentType, document_number AS documentNumber, full_name AS fullName, phone, email FROM clients WHERE document_type = ? AND document_number = ? LIMIT 1",
-    [documentType, documentNumber],
+    [resolvedType, documentNumber],
   );
   const client = rows[0];
   return client ? { ...client, phone: client.phone || undefined, email: client.email || undefined } : undefined;

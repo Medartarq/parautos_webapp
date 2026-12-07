@@ -105,7 +105,11 @@ export function PasoDatos({
   const models = brands[d.brand] || [];
   const [revisarDocumento, setRevisarDocumento] = useState(false);
   const [revisarPlaca, setRevisarPlaca] = useState(false);
-  const documentoValido = /^(\d{8}|\d{11})$/.test(d.document || "");
+  const documentoValido = d.documentType === "DNI"
+    ? /^\d{8}$/.test(d.document || "")
+    : d.documentType === "RUC"
+      ? /^\d{11}$/.test(d.document || "")
+      : /^[A-Z0-9]{9,12}$/.test(d.document || "");
   const placaValida = normalizePlate(d.plate || "").replace(/[^A-Z0-9]/g, "").length >= 5;
   const errorDocumento = Boolean(errores.documentNumber) || (revisarDocumento && !documentoValido);
   const errorPlaca = Boolean(errores.plate) || (revisarPlaca && !placaValida);
@@ -127,15 +131,26 @@ export function PasoDatos({
           <p>Información de contacto del propietario.</p>
         </header>
         <div className="form-grid">
-          <Field label="DNI o RUC *">
+          <Field label="Tipo de documento *">
+            <select value={d.documentType || "DNI"} onChange={(event) => {
+              const type = event.target.value;
+              set("documentType", type);
+              set("document", "");
+            }}>
+              <option value="DNI">DNI</option>
+              <option value="RUC">RUC</option>
+              <option value="CE">Carné de Extranjería</option>
+            </select>
+          </Field>
+          <Field label={`${d.documentType === "CE" ? "Carné de Extranjería" : d.documentType || "DNI"} *`}>
             <div className="lookup-control">
-              <input inputMode="numeric" maxLength={11} placeholder="DNI (8) o RUC (11)" value={d.document || ""} aria-invalid={errorDocumento} aria-describedby={errorDocumento ? "recepcion-documento-error" : undefined} onChange={(e) => updateNumeric("document", e.target.value, 11)} onBlur={(e) => { setRevisarDocumento(Boolean(e.target.value)); onLocalClient(e.target.value); }} />
+              <input inputMode={d.documentType === "CE" ? "text" : "numeric"} maxLength={d.documentType === "CE" ? 12 : d.documentType === "RUC" ? 11 : 8} placeholder={d.documentType === "CE" ? "CE (9 a 12 caracteres)" : d.documentType === "RUC" ? "RUC (11 dígitos)" : "DNI (8 dígitos)"} value={d.document || ""} aria-invalid={errorDocumento} aria-describedby={errorDocumento ? "recepcion-documento-error" : undefined} onChange={(e) => d.documentType === "CE" ? updateUpper("document", e.target.value, 12) : updateNumeric("document", e.target.value, d.documentType === "RUC" ? 11 : 8)} onBlur={(e) => { setRevisarDocumento(Boolean(e.target.value)); onLocalClient(e.target.value); }} />
               <button type="button" className="btn small" disabled={consultandoDocumento} onClick={() => {
                 setRevisarDocumento(true);
                 if (documentoValido) onFactilizaClient();
-              }}>{consultandoDocumento ? "Consultando..." : "Consultar"}</button>
+              }}>{consultandoDocumento ? "Consultando..." : d.documentType === "CE" ? "Consultar registros" : "Consultar"}</button>
             </div>
-            {errorDocumento && <small id="recepcion-documento-error" className="lookup-field-error">Ingresa un DNI de 8 dígitos o un RUC de 11 dígitos.</small>}
+            {errorDocumento && <small id="recepcion-documento-error" className="lookup-field-error">{d.documentType === "CE" ? "Ingresa entre 9 y 12 caracteres alfanuméricos, sin espacios ni símbolos." : d.documentType === "RUC" ? "Ingresa un RUC de 11 dígitos." : "Ingresa un DNI de 8 dígitos."}</small>}
             <EstadoConsulta activo={consultandoDocumento} texto="Consultando datos del documento…" />
             {errorConsultaDocumento && <small className="lookup-field-error" role="alert">{errorConsultaDocumento}</small>}
           </Field>

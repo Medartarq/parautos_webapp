@@ -96,7 +96,9 @@ const optionalText = (max: number) =>
     .pipe(z.string().max(max))
     .optional()
     .transform((value) => value || undefined);
-const digitText = z.string().transform((value) => value.replace(/\D/g, ""));
+const documentText = z.string().transform((value) =>
+  value.replace(/[^A-Za-z0-9]/g, "").toUpperCase(),
+);
 
 // Preserve the reception form's existing email rules with a linear scan.
 export function isReceptionEmail(value: string): boolean {
@@ -118,8 +120,8 @@ const optionalNumericText = (pattern: RegExp, message: string) =>
 
 export const receptionStepOneSchema = z
   .object({
-    documentType: z.enum(["DNI", "RUC"]),
-    documentNumber: digitText,
+    documentType: z.enum(["DNI", "RUC", "CE"]),
+    documentNumber: documentText,
     fullName: z
       .string()
       .transform(toTitleCase)
@@ -164,7 +166,9 @@ export const receptionStepOneSchema = z
   })
   .superRefine((value, context) => {
     const documentPattern =
-      value.documentType === "DNI" ? /^\d{8}$/ : /^\d{11}$/;
+      value.documentType === "DNI" ? /^\d{8}$/ :
+      value.documentType === "RUC" ? /^\d{11}$/ :
+      /^[A-Z0-9]{9,12}$/;
     if (!documentPattern.test(value.documentNumber))
       context.addIssue({
         code: z.ZodIssueCode.custom,
@@ -172,7 +176,9 @@ export const receptionStepOneSchema = z
         message:
           value.documentType === "DNI"
             ? "El DNI debe tener 8 dígitos."
-            : "El RUC debe tener 11 dígitos.",
+            : value.documentType === "RUC"
+              ? "El RUC debe tener 11 dígitos."
+              : "El Carné de Extranjería debe tener entre 9 y 12 caracteres alfanuméricos.",
       });
     if (value.phone && !/^\d{7,15}$/.test(value.phone))
       context.addIssue({
@@ -216,8 +222,8 @@ export const receptionStepOneSchema = z
 export const createOrderSchema = z
   .object({
     client: z.object({
-      documentType: z.enum(["DNI", "RUC"]),
-      documentNumber: z.string().regex(/^\d{8}$|^\d{11}$/),
+      documentType: z.enum(["DNI", "RUC", "CE"]),
+      documentNumber: z.string().regex(/^[A-Z0-9]{9,12}$|^\d{8}$|^\d{11}$/),
       fullName: z.string().trim().min(3).max(160),
       phone: z.string().trim().max(20).optional(),
       email: z.string().trim().email().max(150).optional(),

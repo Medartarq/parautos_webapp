@@ -49,7 +49,7 @@ type ReceptionDraftPayload = {
   accepted: boolean;
 };
 type StoredReceptionDraft = { revision?: number; currentStep: number; payload: ReceptionDraftPayload };
-type ClientLookup = { documentType: "DNI" | "RUC"; documentNumber: string; fullName: string; phone?: string; email?: string };
+type ClientLookup = { documentType: "DNI" | "RUC" | "CE"; documentNumber: string; fullName: string; phone?: string; email?: string };
 type VehicleLookup = { plate: string; brand: string; model: string; color: string; colorType: "CATALOGO" | "PERSONALIZADO"; year?: number; vin?: string; bodyTypeId?: number };
 const steps = [
   "Datos",
@@ -60,10 +60,18 @@ const steps = [
   "Resumen",
 ];
 const initialReceptionData = () => ({
+  documentType: "DNI",
   modality: "PARTICULAR",
   colorType: "CATALOGO",
   fuel: "",
 });
+function isValidDocument(type: string, value: string): boolean {
+  return type === "DNI"
+    ? /^\d{8}$/.test(value)
+    : type === "RUC"
+      ? /^\d{11}$/.test(value)
+      : /^[A-Z0-9]{9,12}$/.test(value);
+}
 function readImagePreview(file: File) {
   return new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
@@ -338,9 +346,10 @@ export function NuevaOrden({ onCreated, draftScope, demoMode }: { onCreated: () 
     body: vehicle.bodyTypeId ? String(vehicle.bodyTypeId) : current.body,
   }));
   const lookupLocalClient = async (document: string) => {
-    if (!/^\d{8}$|^\d{11}$/.test(document)) return;
+    const documentType = d.documentType || "DNI";
+    if (!isValidDocument(documentType, document)) return;
     try {
-      const { client } = await solicitarApi<{ client: ClientLookup | null }>(`/lookups/local/client/${document}`);
+      const { client } = await solicitarApi<{ client: ClientLookup | null }>(`/lookups/local/client/${document}?type=${documentType}`);
       if (client) {
         applyClientLookup(client);
         setMessage("Datos del cliente recuperados de los registros de PARAUTOS.");
@@ -365,8 +374,12 @@ export function NuevaOrden({ onCreated, draftScope, demoMode }: { onCreated: () 
   const lookupFactilizaClient = async () => {
     if (consultandoDocumento) return;
     const document = d.document || "";
-    if (!/^\d{8}$|^\d{11}$/.test(document)) {
-      setMessage("Ingrese un DNI de 8 dígitos o RUC de 11 dígitos antes de consultar.");
+    if (!isValidDocument(d.documentType || "DNI", document)) {
+      setMessage("Ingrese un documento válido antes de consultar.");
+      return;
+    }
+    if (d.documentType === "CE") {
+      setMessage("La consulta automática del CE no está disponible en Factiliza; puede continuar registrándolo y se buscará en los registros locales.");
       return;
     }
     setConsultandoDocumento(true);
@@ -444,7 +457,7 @@ export function NuevaOrden({ onCreated, draftScope, demoMode }: { onCreated: () 
   };
   const formStep = () =>
     receptionStepOneSchema.safeParse({
-      documentType: (d.document || "").length === 11 ? "RUC" : "DNI",
+      documentType: d.documentType || "DNI",
       documentNumber: d.document || "",
       fullName: d.client || "",
       phone: d.phone,
@@ -846,7 +859,7 @@ export function NuevaOrden({ onCreated, draftScope, demoMode }: { onCreated: () 
             errorConsultaPlaca={errorConsultaPlaca?.valor === normalizePlate(d.plate || "") ? errorConsultaPlaca.mensaje : undefined}
             onLocalClient={lookupLocalClient}
             onLocalVehicle={lookupLocalVehicle}
-            onFactilizaClient={() => void lookupFactilizaClient()}
+            onFactilizaClient={() => void (d.documentType === "CE" ? lookupLocalClient(d.document || "") : lookupFactilizaClient())}
             onFactilizaVehicle={() => void lookupFactilizaVehicle()}
           />
         )}
