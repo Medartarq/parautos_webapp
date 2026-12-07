@@ -1,6 +1,10 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { solicitarApi } from "./cliente-api";
-import { ManagedUserInput, managedUserSchema } from "@parautos/shared";
+import {
+  ManagedUserInput,
+  managedUserSchema,
+  updateManagedUserSchema,
+} from "@parautos/shared";
 
 type UsuarioGestionado = {
   id: number;
@@ -25,6 +29,9 @@ export function VistaUsuarios({ idUsuarioActual }: { idUsuarioActual: number }) 
   const [showPassword, setShowPassword] = useState(false);
   const [editingUser, setEditingUser] = useState<UsuarioGestionado | null>(null);
   const [editSaving, setEditSaving] = useState(false);
+  const [showEditPassword, setShowEditPassword] = useState(false);
+  const [erroresEdicion, setErroresEdicion] = useState<Record<string, string>>({});
+  const editCloseButton = useRef<HTMLButtonElement>(null);
 
   const load = async () => {
     try {
@@ -135,17 +142,37 @@ export function VistaUsuarios({ idUsuarioActual }: { idUsuarioActual: number }) 
 
   const openEditModal = (user: UsuarioGestionado) => {
     setEditingUser(user);
+    setErroresEdicion({});
+    setShowEditPassword(false);
     setError(undefined);
     setMessage(undefined);
   };
 
   const closeEditModal = () => {
+    if (editSaving) return;
     setEditingUser(null);
+    setErroresEdicion({});
+    setShowEditPassword(false);
     setError(undefined);
     setMessage(undefined);
   };
 
   const isEditingSelf = editingUser ? editingUser.id === idUsuarioActual : false;
+
+  useEffect(() => {
+    if (!editingUser) return;
+    editCloseButton.current?.focus();
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const closeWithEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") closeEditModal();
+    };
+    document.addEventListener("keydown", closeWithEscape);
+    return () => {
+      document.removeEventListener("keydown", closeWithEscape);
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [editingUser, editSaving]);
 
   const saveEdit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -156,20 +183,42 @@ export function VistaUsuarios({ idUsuarioActual }: { idUsuarioActual: number }) 
     const username = String(form.get("username") || "").trim();
     const newPassword = String(form.get("newPassword") || "").trim();
     const body: Record<string, string | boolean> = {};
-    if (names) body.names = names;
-    if (email) body.email = email;
-    if (username) body.username = username;
+    if (names !== editingUser.names) body.names = names;
+    if (email !== editingUser.email) body.email = email;
+    if (username !== editingUser.username) body.username = username;
     if (newPassword) body.newPassword = newPassword;
     if (!isEditingSelf) {
       const role = String(form.get("role") || "").trim();
       const active = form.get("active") === "on";
-      if (role) body.role = role;
-      body.active = active;
+      if (role !== editingUser.role) body.role = role;
+      if (active !== editingUser.active) body.active = active;
     }
-    if (Object.keys(body).length === 0) {
-      setError("Debe proporcionar al menos un campo para actualizar.");
+
+    const resultado = updateManagedUserSchema.safeParse(body);
+    if (!resultado.success) {
+      const mensajes: Record<string, string> = {
+        names: "Ingresa entre 3 y 120 caracteres.",
+        username: "Usa de 3 a 80 letras, números, puntos, guiones o guiones bajos.",
+        email: "Ingresa un correo válido de hasta 150 caracteres.",
+        role: "Selecciona un rol válido.",
+        newPassword: "La contraseña debe tener entre 12 y 128 caracteres.",
+        active: "Revisa el estado de la cuenta.",
+      };
+      const nuevosErrores: Record<string, string> = {};
+      for (const issue of resultado.error.issues) {
+        const campo = String(issue.path[0] || "form");
+        nuevosErrores[campo] = mensajes[campo] || issue.message;
+      }
+      setErroresEdicion(nuevosErrores);
+      setError(undefined);
       return;
     }
+    if (Object.keys(resultado.data).length === 0) {
+      setErroresEdicion({ form: "No hay cambios para guardar." });
+      setError(undefined);
+      return;
+    }
+    setErroresEdicion({});
     setEditSaving(true);
     setError(undefined);
     setMessage(undefined);
@@ -456,69 +505,137 @@ export function VistaUsuarios({ idUsuarioActual }: { idUsuarioActual: number }) 
         )}
       </section>
       {editingUser && (
-        <div className="modal-overlay" onClick={closeEditModal}>
-          <div className="modal-content card" onClick={(event) => event.stopPropagation()}>
-            <button className="btn small" type="button" onClick={closeEditModal} style={{ position: "absolute", top: "10px", right: "12px", padding: "4px 8px", fontSize: "12px" }}>×</button>
-            <h3 style={{ marginTop: 0, marginBottom: 12, fontSize: 18 }}>Editar Usuario</h3>
-            <p style={{ color: "#666", marginBottom: 18 }}>Modifica los datos de <strong>{editingUser.names}</strong> (@{editingUser.username}).</p>
-            <form onSubmit={saveEdit} style={{ display: "grid", gap: 12 }}>
-              {!isEditingSelf ? (
-                <>
-                  <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 12, fontWeight: 600, color: "#333" }}>
-                    Nombres y apellidos
-                    <input name="names" defaultValue={editingUser.names} minLength={3} maxLength={120} style={{ width: "100%", padding: "8px 10px", border: "1px solid #cfd9e5", borderRadius: 8, font: "inherit" }} />
-                  </label>
-                  <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 12, fontWeight: 600, color: "#333" }}>
-                    Nombre de usuario (Username)
-                    <input name="username" defaultValue={editingUser.username} minLength={3} maxLength={80} pattern="[a-zA-Z0-9._-]+" style={{ width: "100%", padding: "8px 10px", border: "1px solid #cfd9e5", borderRadius: 8, font: "inherit" }} />
-                  </label>
-                  <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 12, fontWeight: 600, color: "#333" }}>
-                    Correo corporativo
-                    <input name="email" type="email" defaultValue={editingUser.email} maxLength={150} style={{ width: "100%", padding: "8px 10px", border: "1px solid #cfd9e5", borderRadius: 8, font: "inherit" }} />
-                  </label>
-                  <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 12, fontWeight: 600, color: "#333" }}>
-                    Rol
-                    <select name="role" defaultValue={editingUser.role} style={{ width: "100%", padding: "8px 10px", border: "1px solid #cfd9e5", borderRadius: 8, font: "inherit" }}>
-                      <option value="ASESOR">Asesor — gestión operativa</option>
-                      <option value="ADMINISTRADOR">Administrador — todos los módulos, sin gestión de cuentas</option>
-                      <option value="SUPERADMINISTRADOR">Superadministrador — acceso total y cuentas</option>
-                    </select>
-                  </label>
-                  <label style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 8, cursor: "pointer", fontSize: 12, fontWeight: 600, color: "#333" }}>
-                    <input type="checkbox" name="active" defaultChecked={editingUser.active} />
-                    <span>Cuenta activa (puede iniciar sesión)</span>
-                  </label>
-                  <div style={{ marginTop: 20, paddingTop: 20, borderTop: "1px solid #eee" }}>
-                    <h4 style={{ marginBottom: 10, fontSize: "0.95rem", color: "#17202b" }}>Restablecer Contraseña</h4>
-                    <p style={{ fontSize: "0.85rem", color: "#666", marginBottom: 10 }}>
-                      Asigna una contraseña temporal. El usuario deberá usarla para iniciar sesión.
-                    </p>
-                    <input name="newPassword" type="password" placeholder="Nueva contraseña temporal (ej. Parautos2026!)" minLength={12} maxLength={128} style={{ width: "100%", padding: "8px 10px", border: "1px solid #cfd9e5", borderRadius: 8, font: "inherit" }} />
-                    <small style={{ color: "#666", fontSize: "0.8rem" }}>Mínimo 12 caracteres. Déjalo vacío para no cambiarla.</small>
-                  </div>
-                </>
-              ) : (
-                <>
-                  <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 12, fontWeight: 600, color: "#333" }}>
-                    Nombres y apellidos
-                    <input name="names" defaultValue={editingUser.names} minLength={3} maxLength={120} style={{ width: "100%", padding: "8px 10px", border: "1px solid #cfd9e5", borderRadius: 8, font: "inherit" }} />
-                  </label>
-                  <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 12, fontWeight: 600, color: "#333" }}>
-                    Nombre de usuario (Username)
-                    <input name="username" defaultValue={editingUser.username} minLength={3} maxLength={80} pattern="[a-zA-Z0-9._-]+" style={{ width: "100%", padding: "8px 10px", border: "1px solid #cfd9e5", borderRadius: 8, font: "inherit" }} />
-                  </label>
-                  <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 12, fontWeight: 600, color: "#333" }}>
-                    Correo corporativo
-                    <input name="email" type="email" defaultValue={editingUser.email} maxLength={150} style={{ width: "100%", padding: "8px 10px", border: "1px solid #cfd9e5", borderRadius: 8, font: "inherit" }} />
-                  </label>
-                </>
-              )}
-              <div style={{ display: "flex", justifyContent: "flex-end", gap: 10, marginTop: 8 }}>
-                <button type="button" className="btn" onClick={closeEditModal} style={{ minHeight: 38 }}>Cancelar</button>
-                <button type="submit" className="btn primary" disabled={editSaving} style={{ minHeight: 38 }}>{editSaving ? "Guardando..." : "Guardar cambios"}</button>
+        <div className="modal-overlay users-edit-overlay">
+          <section
+            className="modal-content users-edit-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="editar-usuario-titulo"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <header className="users-edit-header">
+              <div>
+                <span className="users-edit-eyebrow">Gestión de cuenta</span>
+                <h2 id="editar-usuario-titulo">Editar usuario</h2>
+                <p>
+                  Actualiza los datos de <strong>{editingUser.names}</strong>
+                  <span className="users-edit-username">@{editingUser.username}</span>
+                </p>
               </div>
+              <button
+                ref={editCloseButton}
+                className="users-edit-close"
+                type="button"
+                onClick={closeEditModal}
+                aria-label="Cerrar edición de usuario"
+                disabled={editSaving}
+              >
+                ×
+              </button>
+            </header>
+            <form className="users-edit-form" noValidate onSubmit={(event) => void saveEdit(event)}>
+              <fieldset>
+                <legend>Datos de acceso</legend>
+                <div className="users-edit-fields">
+                  <label>
+                    Nombres y apellidos
+                    <input
+                      name="names"
+                      defaultValue={editingUser.names}
+                      minLength={3}
+                      maxLength={120}
+                      autoComplete="name"
+                      aria-invalid={Boolean(erroresEdicion.names)}
+                      aria-describedby={erroresEdicion.names ? "editar-nombres-error" : undefined}
+                    />
+                    {erroresEdicion.names && <small id="editar-nombres-error" className="form-error">{erroresEdicion.names}</small>}
+                  </label>
+                  <label>
+                    Nombre de usuario
+                    <input
+                      name="username"
+                      defaultValue={editingUser.username}
+                      minLength={3}
+                      maxLength={80}
+                      pattern="[a-zA-Z0-9._-]+"
+                      autoComplete="username"
+                      aria-invalid={Boolean(erroresEdicion.username)}
+                      aria-describedby={erroresEdicion.username ? "editar-usuario-error" : undefined}
+                    />
+                    {erroresEdicion.username && <small id="editar-usuario-error" className="form-error">{erroresEdicion.username}</small>}
+                  </label>
+                  <label>
+                    Correo corporativo
+                    <input
+                      name="email"
+                      type="email"
+                      defaultValue={editingUser.email}
+                      maxLength={150}
+                      autoComplete="email"
+                      aria-invalid={Boolean(erroresEdicion.email)}
+                      aria-describedby={erroresEdicion.email ? "editar-correo-error" : undefined}
+                    />
+                    {erroresEdicion.email && <small id="editar-correo-error" className="form-error">{erroresEdicion.email}</small>}
+                  </label>
+                  {!isEditingSelf && (
+                    <label>
+                      Rol
+                      <select name="role" defaultValue={editingUser.role}>
+                        <option value="ASESOR">Asesor — gestión operativa</option>
+                        <option value="ADMINISTRADOR">Administrador — todos los módulos</option>
+                        <option value="SUPERADMINISTRADOR">Superadministrador — acceso total</option>
+                      </select>
+                    </label>
+                  )}
+                </div>
+              </fieldset>
+
+              {!isEditingSelf && (
+                <label className="users-edit-status">
+                  <input type="checkbox" name="active" defaultChecked={editingUser.active} />
+                  <span>
+                    <strong>Cuenta activa</strong>
+                    <small>Permite que el usuario inicie sesión.</small>
+                  </span>
+                </label>
+              )}
+
+              <fieldset className="users-edit-security">
+                <legend>Seguridad</legend>
+                <p>Deja este campo vacío si no deseas cambiar la contraseña.</p>
+                <label>
+                  Nueva contraseña temporal
+                  <div className="users-edit-password">
+                    <input
+                      name="newPassword"
+                      type={showEditPassword ? "text" : "password"}
+                      placeholder="Mínimo 12 caracteres"
+                      minLength={12}
+                      maxLength={128}
+                      autoComplete="new-password"
+                      aria-invalid={Boolean(erroresEdicion.newPassword)}
+                      aria-describedby={erroresEdicion.newPassword ? "editar-contrasena-error" : "editar-contrasena-ayuda"}
+                    />
+                    <button type="button" onClick={() => setShowEditPassword((visible) => !visible)}>
+                      {showEditPassword ? "Ocultar" : "Mostrar"}
+                    </button>
+                  </div>
+                  <small id="editar-contrasena-ayuda">Comparte la contraseña temporal por un canal seguro.</small>
+                  {erroresEdicion.newPassword && <small id="editar-contrasena-error" className="form-error">{erroresEdicion.newPassword}</small>}
+                </label>
+              </fieldset>
+
+              {(erroresEdicion.form || error) && (
+                <p className="users-edit-error" role="alert">{erroresEdicion.form || error}</p>
+              )}
+              <footer className="users-edit-actions">
+                <button type="button" className="btn" onClick={closeEditModal} disabled={editSaving}>Cancelar</button>
+                <button type="submit" className="btn primary" disabled={editSaving}>
+                  {editSaving ? "Guardando..." : "Guardar cambios"}
+                </button>
+              </footer>
             </form>
-          </div>
+          </section>
         </div>
       )}
     </>
