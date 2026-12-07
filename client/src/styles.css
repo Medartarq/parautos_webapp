@@ -5307,6 +5307,46 @@ a:visited {
   line-height: 1.55;
   text-align: justify;
 }
+.reception-evidence-card {
+  margin-top: 16px;
+}
+.reception-evidence-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 12px;
+  padding: 16px;
+}
+.reception-evidence-grid article {
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+}
+.reception-evidence-grid article > a:first-child {
+  display: block;
+  aspect-ratio: 4 / 3;
+  background: #f1f5f9;
+}
+.reception-evidence-grid img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.reception-evidence-grid article > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px;
+}
+.reception-evidence-grid article span {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .checklist-pending-toggle,
 .checklist-consent {
   display: flex;
