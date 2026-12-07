@@ -135,8 +135,8 @@ enrutadorRepuestos.delete("/requests/:requestId", async (request, response) => {
       [requestId],
     ))[0];
     if (!partsRequest) throw new AppError(404, "REQUEST_NOT_FOUND", "La solicitud no existe.");
-    if (!["BORRADOR", "ABIERTA"].includes(partsRequest.status)) {
-      throw new AppError(409, "REQUEST_NOT_DELETABLE", "Solo puede eliminar solicitudes abiertas o en borrador.");
+    if (!["BORRADOR", "ABIERTA", "CANCELADA"].includes(partsRequest.status)) {
+      throw new AppError(409, "REQUEST_NOT_DELETABLE", "Solo puede eliminar solicitudes en borrador, abiertas o canceladas.");
     }
     if (partsRequest.orderId) {
       throw new AppError(409, "REQUEST_LINKED_TO_ORDER", "Desvincule la orden antes de eliminar la solicitud.");
