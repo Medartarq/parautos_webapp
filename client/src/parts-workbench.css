@@ -119,6 +119,132 @@
 .independent-quote-entry-panel { position: fixed; z-index: 45; top: 68px; right: 0; bottom: 0; width: min(1080px, 100vw); margin: 0!important; overflow-y: auto; border-radius: 12px 0 0 0; box-shadow: -18px 0 46px #17212b38; }.independent-quote-entry-panel::before { content: ""; position: fixed; z-index: -1; top: 68px; right: min(1080px, 100vw); bottom: 0; left: 0; background: #17212b4d; pointer-events: none; }.independent-quote-entry-panel > header { position: sticky; z-index: 3; top: 0; padding: 18px 20px; border-bottom: 1px solid #d8e0e8; background: #fff; }.independent-quote-entry-head-actions { display: flex; align-items: center; gap: 10px; }.independent-quote-entry-panel .card-body { padding-bottom: 112px; }.independent-quote-entry-panel .quote-total { position: sticky; z-index: 2; bottom: -18px; margin-bottom: -70px; border: 1px solid #d8e0e8; box-shadow: 0 -8px 18px #17212b14; }.independent-quote-toolbar { display: grid; grid-template-columns: minmax(260px, 1fr) 180px 160px; gap: 9px; padding: 12px 18px; border-bottom: 1px solid #d8e0e8; background: #f8fafc; }.independent-quote-toolbar input, .independent-quote-toolbar select { min-width: 0; min-height: 38px; padding: 7px 9px; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; font: inherit; }.independent-quote-list > header > div { display: grid; gap: 3px; }.independent-quote-card { align-items: start!important; }.independent-quote-summary { min-width: 250px; }.independent-quote-title { display: flex!important; align-items: center; gap: 8px; }.independent-quote-title span { padding: 4px 7px; border-radius: 999px; background: #eef2f7; color: #475569; font-size: 10px!important; font-weight: 900; }.independent-quote-actions { display: grid!important; flex: 1; grid-template-columns: auto minmax(290px, 1fr); align-items: start; gap: 10px 14px; }.independent-quote-lifecycle { grid-column: 1 / -1; justify-content: flex-end; }.independent-quote-preview { position: fixed; z-index: 44; top: 78px; right: 18px; bottom: 18px; width: min(500px, calc(100vw - 36px)); overflow-y: auto; margin: 0; box-shadow: -12px 12px 34px #17212b2e; }.independent-quote-preview::before { content: ""; position: fixed; z-index: -1; inset: 0; background: #17212b20; pointer-events: none; }
 @media (max-width: 760px) { .independent-quote-entry-panel { top: 0; width: 100%; border-radius: 0; }.independent-quote-entry-panel::before { display: none; }.independent-quote-toolbar { grid-template-columns: 1fr; padding: 12px; }.independent-quote-actions { grid-template-columns: 1fr; }.independent-quote-lifecycle { justify-content: start; }.independent-quote-preview { top: 0; right: 0; bottom: 0; width: 100%; border-radius: 0; } }
 
+/* Entrada independiente: controles alineados y densidad uniforme. */
+.independent-quote-entry-panel {
+  width: min(1160px, calc(100vw - 24px));
+  right: 12px;
+}
+.independent-quote-entry-panel > header {
+  min-height: 66px;
+  padding: 14px 18px;
+}
+.independent-quote-entry-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.independent-quote-close {
+  flex: 0 0 auto;
+  width: 30px;
+  height: 30px;
+  font-size: 20px;
+}
+.independent-quote-entry-panel .card-body {
+  padding: 16px 18px 104px;
+}
+.independent-quote-entry-panel .independent-quote-details {
+  gap: 10px;
+}
+.independent-quote-entry-panel .independent-quote-details .form-grid {
+  gap: 9px;
+}
+.independent-quote-entry-panel .quote-settings {
+  display: grid;
+  grid-template-columns: minmax(220px, 1.2fr) minmax(190px, 1fr) 128px minmax(220px, 1.2fr);
+  align-items: end;
+  gap: 9px;
+  margin-top: 14px;
+}
+.independent-quote-entry-panel .quote-settings .quote-check {
+  min-width: 0;
+  width: auto;
+  box-sizing: border-box;
+}
+.independent-quote-entry-panel .quote-settings .quote-reason {
+  min-width: 0;
+}
+.independent-quote-entry-panel .quote-section {
+  margin-top: 16px;
+}
+.independent-quote-entry-panel .quote-section-head {
+  margin-bottom: 7px;
+}
+.independent-quote-entry-panel .quote-table {
+  border-radius: 8px;
+}
+.independent-quote-entry-panel .quote-total {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 16px;
+  padding: 14px;
+}
+.independent-quote-entry-panel .quote-total strong {
+  font-size: 21px;
+}
+@media (max-width: 980px) {
+  .independent-quote-entry-panel .quote-settings {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 620px) {
+  .independent-quote-entry-panel > header {
+    padding: 13px 14px;
+  }
+  .independent-quote-entry-head-actions .status {
+    display: none;
+  }
+  .independent-quote-entry-panel .card-body {
+    padding: 14px 12px 104px;
+  }
+  .independent-quote-entry-panel .quote-settings,
+  .independent-quote-entry-panel .quote-total {
+    grid-template-columns: 1fr;
+  }
+  .independent-quote-entry-panel .quote-total .quote-draft-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+}
+.independent-quote-totals {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(96px, 1fr));
+  gap: 8px;
+  align-items: end;
+}
+.independent-quote-totals > div {
+  display: grid;
+  gap: 3px;
+  padding-right: 10px;
+  border-right: 1px solid #d8e0e8;
+}
+.independent-quote-totals span {
+  color: #64748b;
+  font-size: 10px;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+.independent-quote-totals strong {
+  color: #17212b;
+  font-size: 14px;
+}
+.independent-quote-totals .independent-quote-grand-total {
+  border-right: 0;
+}
+.independent-quote-grand-total strong {
+  color: #c52228;
+  font-size: 20px;
+}
+.independent-quote-autosave {
+  grid-column: 1 / -1;
+  color: #27865a;
+  font-size: 11px;
+}
+@media (max-width: 760px) {
+  .independent-quote-totals {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 /* Acciones y captura de solicitudes: prioridad operativa sin competir con el detalle. */
 .parts-request-detail > .operational-data-editor { margin: 0; border-left: 3px solid #f59e0b; }.parts-request-detail > .operational-data-editor > header { padding: 14px 18px; background: #fffbeb; }.parts-request-detail > .operational-data-editor h2 { font-size: 15px; }.parts-request-detail > .operational-data-editor .operational-data-form { grid-template-columns: minmax(260px, 1fr) auto; align-items: end; gap: 12px 18px; padding: 14px 18px; }.parts-request-detail > .operational-data-editor .operational-data-form label { max-width: 520px; color: #475569; font-size: 11px; text-transform: uppercase; }.parts-request-detail > .operational-data-editor .operational-data-form select { min-height: 40px; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; color: var(--text); font: inherit; text-transform: none; }.parts-request-detail > .operational-data-editor .operational-actions { grid-column: auto; align-self: end; }.parts-request-detail > .operational-data-editor .form-error, .parts-request-detail > .operational-data-editor .operational-reason { grid-column: 1 / -1; }.part-line-form > .btn { grid-column: 1 / -1; justify-content: center; }
 .parts-request-detail .status.amber { background: #fef3c7; color: #92400e; }.parts-request-detail .status.green { background: #dcfce7; color: #166534; }.parts-request-detail .status.slate { background: #eef2f7; color: #475569; }
