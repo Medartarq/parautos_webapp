@@ -5307,6 +5307,86 @@ a:visited {
   line-height: 1.55;
   text-align: justify;
 }
+.configuration-page {
+  display: grid;
+  gap: 16px;
+}
+.configuration-card header {
+  padding: 18px 20px;
+}
+.configuration-igv {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+}
+.configuration-igv label,
+.configuration-insurer-head label,
+.configuration-rates label {
+  display: grid;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+.configuration-igv input,
+.configuration-insurer-head input,
+.configuration-rates input {
+  min-height: 38px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font: inherit;
+}
+.configuration-insurers {
+  display: grid;
+  gap: 12px;
+  padding: 0 16px 16px;
+}
+.configuration-insurers article {
+  display: grid;
+  gap: 14px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.configuration-insurer-head {
+  display: grid;
+  grid-template-columns: 2fr 1fr auto;
+  gap: 12px;
+  align-items: end;
+}
+.configuration-active {
+  display: flex !important;
+  align-items: center;
+  gap: 8px;
+  min-height: 38px;
+}
+.configuration-active input {
+  min-height: auto;
+}
+.configuration-rates {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.configuration-rates > div {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  background: #f8fafc;
+  border-radius: 8px;
+}
+.configuration-rates h3 {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text);
+}
+@media (max-width: 700px) {
+  .configuration-insurer-head,
+  .configuration-rates {
+    grid-template-columns: 1fr;
+  }
+}
 .reception-evidence-card {
   margin-top: 16px;
 }

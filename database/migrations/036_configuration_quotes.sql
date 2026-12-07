@@ -1,0 +1,72 @@
+ALTER TABLE service_orders MODIFY COLUMN modality VARCHAR(80) NOT NULL;
+
+CREATE TABLE app_settings (
+  setting_key VARCHAR(80) NOT NULL PRIMARY KEY,
+  setting_value DECIMAL(10,4) NOT NULL,
+  updated_by_user_id BIGINT UNSIGNED NULL,
+  updated_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),
+  CONSTRAINT fk_app_settings_user FOREIGN KEY (updated_by_user_id) REFERENCES users(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE insurers (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  code VARCHAR(80) NOT NULL,
+  name VARCHAR(120) NOT NULL,
+  active TINYINT(1) NOT NULL DEFAULT 1,
+  created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+  updated_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),
+  UNIQUE KEY uq_insurers_code (code),
+  UNIQUE KEY uq_insurers_name (name)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE insurer_rates (
+  insurer_id BIGINT UNSIGNED NOT NULL,
+  currency ENUM('PEN','USD') NOT NULL,
+  hh_planchado DECIMAL(14,2) NOT NULL DEFAULT 0,
+  hh_mecanica DECIMAL(14,2) NOT NULL DEFAULT 0,
+  pano_pintura DECIMAL(14,2) NOT NULL DEFAULT 0,
+  updated_by_user_id BIGINT UNSIGNED NULL,
+  updated_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),
+  PRIMARY KEY (insurer_id, currency),
+  CONSTRAINT fk_insurer_rates_insurer FOREIGN KEY (insurer_id) REFERENCES insurers(id),
+  CONSTRAINT fk_insurer_rates_user FOREIGN KEY (updated_by_user_id) REFERENCES users(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+INSERT INTO app_settings (setting_key, setting_value) VALUES ('igv_rate', 18.0000);
+INSERT INTO insurers (code, name) VALUES
+  ('PACIFICO', 'Pacífico'), ('MAPFRE', 'Mapfre'), ('RIMAC', 'Rímac'),
+  ('QUALITAS', 'Qualitas'), ('LA_POSITIVA', 'La Positiva');
+INSERT INTO insurer_rates (insurer_id, currency, hh_planchado, hh_mecanica, pano_pintura)
+SELECT id, 'PEN',
+  CASE code WHEN 'PACIFICO' THEN 17 WHEN 'MAPFRE' THEN 15 WHEN 'RIMAC' THEN 12 WHEN 'QUALITAS' THEN 12 WHEN 'LA_POSITIVA' THEN 14 END,
+  CASE code WHEN 'PACIFICO' THEN 17 WHEN 'MAPFRE' THEN 15 WHEN 'RIMAC' THEN 12 WHEN 'QUALITAS' THEN 12 WHEN 'LA_POSITIVA' THEN 14 END,
+  CASE code WHEN 'PACIFICO' THEN .60 WHEN 'MAPFRE' THEN .60 WHEN 'RIMAC' THEN .50 WHEN 'QUALITAS' THEN .50 WHEN 'LA_POSITIVA' THEN .60 END
+FROM insurers;
+INSERT INTO insurer_rates (insurer_id, currency, hh_planchado, hh_mecanica, pano_pintura)
+SELECT id, 'USD', 0, 0, 0 FROM insurers;
+
+ALTER TABLE quote_versions
+  ADD COLUMN igv_rate DECIMAL(10,4) NOT NULL DEFAULT 18,
+  ADD COLUMN subtotal DECIMAL(14,2) NOT NULL DEFAULT 0,
+  ADD COLUMN tax_amount DECIMAL(14,2) NOT NULL DEFAULT 0,
+  ADD COLUMN total_amount DECIMAL(14,2) NOT NULL DEFAULT 0;
+ALTER TABLE quote_lines
+  ADD COLUMN unit_label VARCHAR(20) NOT NULL DEFAULT 'UNIDAD',
+  ADD COLUMN discount_percent DECIMAL(7,4) NOT NULL DEFAULT 0,
+  ADD COLUMN value_amount DECIMAL(14,2) NOT NULL DEFAULT 0,
+  ADD COLUMN discount_amount DECIMAL(14,2) NOT NULL DEFAULT 0,
+  ADD COLUMN tax_amount DECIMAL(14,2) NOT NULL DEFAULT 0,
+  ADD COLUMN total_amount DECIMAL(14,2) NOT NULL DEFAULT 0;
+ALTER TABLE independent_quotes
+  ADD COLUMN igv_rate DECIMAL(10,4) NOT NULL DEFAULT 18,
+  ADD COLUMN subtotal DECIMAL(14,2) NOT NULL DEFAULT 0,
+  ADD COLUMN tax_amount DECIMAL(14,2) NOT NULL DEFAULT 0,
+  ADD COLUMN total_amount DECIMAL(14,2) NOT NULL DEFAULT 0;
+ALTER TABLE independent_quote_lines
+  ADD COLUMN unit_label VARCHAR(20) NOT NULL DEFAULT 'UNIDAD',
+  ADD COLUMN discount_percent DECIMAL(7,4) NOT NULL DEFAULT 0,
+  ADD COLUMN value_amount DECIMAL(14,2) NOT NULL DEFAULT 0,
+  ADD COLUMN discount_amount DECIMAL(14,2) NOT NULL DEFAULT 0,
+  ADD COLUMN tax_amount DECIMAL(14,2) NOT NULL DEFAULT 0,
+  ADD COLUMN total_amount DECIMAL(14,2) NOT NULL DEFAULT 0;
+ALTER TABLE quote_draft_lines ADD COLUMN discount_percent DECIMAL(7,4) NOT NULL DEFAULT 0;

@@ -4,7 +4,7 @@ import { AppError } from "../../errors/app-error.js";
 import type { QuoteCreationInput } from "./repositorio-creacion-cotizaciones.js";
 
 export interface QuoteMutationRepository {
-  update(orderId: number, quoteId: number, input: Pick<QuoteCreationInput, "currency" | "noParts" | "lines">, actorUserId: number, requestId: string, ipAddress?: string, userAgent?: string): Promise<{ id: number; versionNumber: number; totalWithoutIgv: number; igv: number }>;
+  update(orderId: number, quoteId: number, input: Pick<QuoteCreationInput, "currency" | "noParts" | "applyIgv" | "lines">, actorUserId: number, requestId: string, ipAddress?: string, userAgent?: string): Promise<{ id: number; versionNumber: number; totalWithoutIgv: number; igv: number; total: number }>;
   delete(orderId: number, quoteId: number, actorUserId: number, requestId: string, ipAddress?: string, userAgent?: string): Promise<void>;
 }
 
@@ -17,12 +17,14 @@ export const mariaDbQuoteMutationRepository: QuoteMutationRepository = {
       if (!quote) throw new AppError(404, "QUOTE_NOT_FOUND", "La cotización no existe.");
       if (["ENTREGADA", "CANCELADA"].includes(quote.internalStatus)) throw new AppError(409, "ORDER_TERMINAL", "No puede modificar cotizaciones de una orden cerrada.");
       if (quote.status !== "PENDIENTE") throw new AppError(409, "QUOTE_NOT_EDITABLE", "Solo puede editar una cotización pendiente.");
-      await connection.query("UPDATE quote_versions SET currency = ?, no_parts = ? WHERE id = ?", [input.currency, input.noParts ? 1 : 0, quoteId]);
+      const igvRate = Number((await connection.query<any[]>("SELECT igv_rate AS value FROM quote_versions WHERE id=?", [quoteId]))[0]?.value ?? 18);
+      await connection.query("UPDATE quote_versions SET currency = ?, no_parts = ?, apply_igv = ? WHERE id = ?", [input.currency, input.noParts ? 1 : 0, input.applyIgv ? 1 : 0, quoteId]);
       await connection.query("DELETE FROM quote_lines WHERE quote_version_id = ?", [quoteId]);
-      for (const line of input.lines) await connection.query("INSERT INTO quote_lines (quote_version_id, line_type, labor_category, description, quantity, unit_price) VALUES (?, ?, ?, ?, ?, ?)", [quoteId, line.type, line.category || null, line.description, line.quantity, line.unitPrice]);
-      const total = input.lines.reduce((sum, line) => sum + line.quantity * line.unitPrice, 0);
+      let subtotal = 0; let tax = 0; let total = 0;
+      for (const line of input.lines) { const value = line.quantity * line.unitPrice; const discount = value * (line.discountPercent || 0) / 100; const base = value - discount; const lineTax = input.applyIgv ? base * igvRate / 100 : 0; const lineTotal = base + lineTax; subtotal += base; tax += lineTax; total += lineTotal; const unitLabel = line.type === "REPUESTO" ? "UNIDAD" : line.category === "PINTURA" ? "PAÑO" : "HH"; await connection.query("INSERT INTO quote_lines (quote_version_id, line_type, labor_category, description, quantity, unit_price, unit_label, discount_percent, value_amount, discount_amount, tax_amount, total_amount) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", [quoteId, line.type, line.category || null, line.description, line.quantity, line.unitPrice, unitLabel, line.discountPercent || 0, value, discount, lineTax, lineTotal]); }
+      await connection.query("UPDATE quote_versions SET subtotal=?, tax_amount=?, total_amount=? WHERE id=?", [subtotal, tax, total, quoteId]);
       await connection.query("INSERT INTO audit_events (actor_user_id, entity, record_id, action, new_data, request_id, ip_address, user_agent) VALUES (?, 'service_order', ?, 'QUOTE_UPDATED', JSON_OBJECT('quoteId', ?, 'quoteVersion', ?, 'totalWithoutIgv', ?), ?, ?, ?)", [actorUserId, String(orderId), quoteId, quote.versionNumber, total, requestId, ipAddress ?? null, userAgent ?? null]);
-      await connection.commit(); failed = false; return { id: quoteId, versionNumber: quote.versionNumber, totalWithoutIgv: total, igv: 0 };
+       await connection.commit(); failed = false; return { id: quoteId, versionNumber: quote.versionNumber, totalWithoutIgv: subtotal, igv: tax, total };
     } finally { try { if (failed) await connection.rollback(); } finally { await releaseConnection(connection); } }
   },
   async delete(orderId, quoteId, actorUserId, requestId, ipAddress, userAgent) {

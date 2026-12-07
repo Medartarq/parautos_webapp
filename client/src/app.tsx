@@ -17,6 +17,7 @@ import "./control-final.css";
 import "./parts-workbench.css";
 import { NuevaOrden } from "./nueva-orden-completa";
 import { VistaCotizacionesIndependientes } from "./vista-cotizaciones-independientes";
+import { VistaConfiguracion } from "./vista-configuracion";
 import { solicitarApi } from "./cliente-api";
 import { useQuery } from "@tanstack/react-query";
 import { ContextoAmbitoDatos, usarConsultaContextual } from "./consulta-contextual";
@@ -32,7 +33,7 @@ const DetalleSolicitudRepuestos = lazy(() => import("./detalle-solicitud-repuest
 
 type EstadoAplicacion = "loading" | "setup" | "login" | "dashboard";
 type Ruta =
-  "dashboard" | "new" | "orders" | "orderDetail" | "quotes" | "parts" | "partsDetail" | "providers" | "reports" | "audit" | "users";
+  "dashboard" | "new" | "orders" | "orderDetail" | "quotes" | "parts" | "partsDetail" | "providers" | "reports" | "audit" | "users" | "configuration";
 type PestanaDetalle = "summary" | "reception" | "quotes" | "parts" | "control" | "history";
 type ElementoPendienteOperativo = {
   id: number;
@@ -293,6 +294,7 @@ const navigation: Array<{
     { route: "reports", icon: "◫", label: "Reportes", admin: true },
     { route: "audit", icon: "⌁", label: "Auditoría", admin: true },
     { route: "users", icon: "♙", label: "Usuarios", superadmin: true },
+    { route: "configuration", icon: "⚙", label: "Configuración", admin: true },
   ];
 const titles: Record<Ruta, string> = {
   dashboard: "Panel principal",
@@ -306,6 +308,7 @@ const titles: Record<Ruta, string> = {
   reports: "PanelPrincipal y reportes",
   audit: "Auditoría",
   users: "Usuarios",
+  configuration: "Configuración",
 };
 
 function PanelPrincipal({ user, onLogout }: Readonly<{ user: CurrentUser; onLogout: () => Promise<void> }>) {
@@ -690,6 +693,7 @@ function RutaPanel({ route, user, demoMode, dashboardFilter, selectedOrderId, se
     case "users": return (
       <Suspense fallback={<div className="empty">Cargando usuarios...</div>}><VistaUsuarios idUsuarioActual={user.id} /></Suspense>
     );
+    case "configuration": return <VistaConfiguracion />;
     case "reports": return (
       <Suspense fallback={<div className="empty">Cargando reportes...</div>}><VistaReportes /></Suspense>
     );

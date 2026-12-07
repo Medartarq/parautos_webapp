@@ -1,5 +1,6 @@
-import { cloneElement, isValidElement, useId, useState, type ReactNode } from "react";
+import { cloneElement, isValidElement, useEffect, useId, useState, type ReactNode } from "react";
 import { normalizePlate } from "@parautos/shared";
+import { solicitarApi } from "./cliente-api";
 
 type DamageBody = "V1" | "V2" | "V3" | "V4";
 type Catalog = {
@@ -105,6 +106,8 @@ export function PasoDatos({
   const models = brands[d.brand] || [];
   const [revisarDocumento, setRevisarDocumento] = useState(false);
   const [revisarPlaca, setRevisarPlaca] = useState(false);
+  const [insurers, setInsurers] = useState<Array<{ code: string; name: string }>>([]);
+  useEffect(() => { void solicitarApi<{ insurers: Array<{ code: string; name: string; active: boolean }> }>("/setup/configuration").then((result) => setInsurers(result.insurers.filter((item) => item.active))).catch(() => undefined); }, []);
   const documentoValido = d.documentType === "DNI"
     ? /^\d{8}$/.test(d.document || "")
     : d.documentType === "RUC"
@@ -260,9 +263,10 @@ export function PasoDatos({
               value={d.modality}
               onChange={(e) => set("modality", e.target.value)}
             >
-              {["PARTICULAR", "MAPFRE", "LA_POSITIVA", "RIMAC", "PACIFICO", "QUALITAS"].map(
-                (value) => (
-                  <option key={value}>{value}</option>
+              <option value="PARTICULAR">PARTICULAR</option>
+              {insurers.map(
+                (insurer) => (
+                  <option key={insurer.code} value={insurer.code}>{insurer.name}</option>
                 ),
               )}
             </select>
