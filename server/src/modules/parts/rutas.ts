@@ -117,6 +117,52 @@ enrutadorRepuestos.post("/requests/:requestId/close", async (request, response) 
   }
 });
 
+enrutadorRepuestos.delete("/requests/:requestId", async (request, response) => {
+  const requestId = numberId(String(request.params.requestId), "REQUEST");
+  const { reasonType, reasonDetail } = z.object({
+    reasonType: z.enum(["CREACION_ACCIDENTAL", "DATOS_INCORRECTOS", "DUPLICADO", "OTRO"]),
+    reasonDetail: optionalText(1000),
+  }).superRefine((value, context) => {
+    if (value.reasonType === "OTRO" && !value.reasonDetail) {
+      context.addIssue({ code: z.ZodIssueCode.custom, path: ["reasonDetail"], message: "Describa el motivo de eliminación." });
+    }
+  }).parse(request.body);
+  const connection = await getPool().getConnection();
+  try {
+    await connection.beginTransaction();
+    const partsRequest = (await connection.query<any[]>(
+      "SELECT id, request_number AS requestNumber, status, order_id AS orderId, vehicle_profile_id AS vehicleProfileId, claim_number AS claimNumber, client_name AS clientName FROM parts_requests WHERE id=? FOR UPDATE",
+      [requestId],
+    ))[0];
+    if (!partsRequest) throw new AppError(404, "REQUEST_NOT_FOUND", "La solicitud no existe.");
+    if (!["BORRADOR", "ABIERTA"].includes(partsRequest.status)) {
+      throw new AppError(409, "REQUEST_NOT_DELETABLE", "Solo puede eliminar solicitudes abiertas o en borrador.");
+    }
+    if (partsRequest.orderId) {
+      throw new AppError(409, "REQUEST_LINKED_TO_ORDER", "Desvincule la orden antes de eliminar la solicitud.");
+    }
+    const counts = (await connection.query<any[]>(
+      "SELECT (SELECT COUNT(*) FROM parts_request_lines WHERE request_id=?) AS linesCount, (SELECT COUNT(*) FROM parts_request_freights WHERE request_id=?) AS freightsCount",
+      [requestId, requestId],
+    ))[0];
+    if (Number(counts?.linesCount) > 0 || Number(counts?.freightsCount) > 0) {
+      throw new AppError(409, "REQUEST_HAS_ACTIVITY", "La solicitud tiene repuestos o gastos registrados. Use cancelar para conservar su historial.");
+    }
+    await connection.query(
+      "INSERT INTO audit_events (actor_user_id, entity, record_id, action, previous_data, new_data, request_id, ip_address, user_agent) VALUES (?, 'parts_request', ?, 'PARTS_REQUEST_DELETED', JSON_OBJECT('requestNumber', ?, 'status', ?, 'vehicleProfileId', ?, 'claimNumber', ?, 'clientName', ?), JSON_OBJECT('reasonType', ?, 'reasonDetail', ?), ?, ?, ?)",
+      [request.currentUser!.id, String(requestId), partsRequest.requestNumber, partsRequest.status, partsRequest.vehicleProfileId, partsRequest.claimNumber || null, partsRequest.clientName || null, reasonType, reasonDetail || null, request.requestId, request.ip, request.get("user-agent") || null],
+    );
+    await connection.query("DELETE FROM parts_requests WHERE id=?", [requestId]);
+    await connection.commit();
+    response.status(204).end();
+  } catch (error) {
+    await connection.rollback();
+    throw error;
+  } finally {
+    await releaseConnection(connection);
+  }
+});
+
 enrutadorRepuestos.post("/requests/:requestId/cancel", async (request, response) => {
   const requestId = numberId(String(request.params.requestId), "REQUEST");
   const { reasonType, reasonDetail } = z.object({ reasonType: z.enum(["DUPLICADO", "CLIENTE_DESISTE", "CAMBIO_TALLER_CIUDAD", "OTRO"]), reasonDetail: optionalText(1000) }).superRefine((value, context) => { if (value.reasonType === "OTRO" && !value.reasonDetail) context.addIssue({ code: z.ZodIssueCode.custom, path: ["reasonDetail"], message: "Describa el otro motivo de cancelación." }); }).parse(request.body);

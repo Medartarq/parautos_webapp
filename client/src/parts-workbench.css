@@ -21,7 +21,7 @@
   .providers-page .global-parts-table td, .parts-requests-page .global-parts-table td { display: grid; grid-template-columns: 105px minmax(0, 1fr); gap: 8px; padding: 0; border: 0; }
   .providers-page .global-parts-table td::before, .parts-requests-page .global-parts-table td::before { color: var(--muted); font-size: 10px; font-weight: 800; text-transform: uppercase; }
   .providers-page .global-parts-table td:nth-child(1)::before { content: "Proveedor"; }.providers-page .global-parts-table td:nth-child(2)::before { content: "Marcas y tipo"; }.providers-page .global-parts-table td:nth-child(3)::before { content: "Atención"; }.providers-page .global-parts-table td:nth-child(4)::before { content: "Flete y alcance"; }.providers-page .global-parts-table td:nth-child(5)::before { content: "Contactos"; }
-  .parts-requests-page .global-parts-table td:nth-child(1)::before { content: "Solicitud"; }.parts-requests-page .global-parts-table td:nth-child(2)::before { content: "Vehículo"; }.parts-requests-page .global-parts-table td:nth-child(3)::before { content: "Caso"; }.parts-requests-page .global-parts-table td:nth-child(4)::before { content: "Repuestos"; }.parts-requests-page .global-parts-table td:nth-child(5)::before { content: "Estado"; }
+   .parts-requests-page .global-parts-table td:nth-child(1)::before { content: "Solicitud"; }.parts-requests-page .global-parts-table td:nth-child(2)::before { content: "Vehículo"; }.parts-requests-page .global-parts-table td:nth-child(3)::before { content: "Caso"; }.parts-requests-page .global-parts-table td:nth-child(4)::before { content: "Repuestos"; }.parts-requests-page .global-parts-table td:nth-child(5)::before { content: "Estado"; }.parts-requests-page .global-parts-table td:nth-child(6)::before { content: "Acciones"; }
 }
 @media (max-width: 380px) { .providers-page .inline-actions { grid-template-columns: 1fr; }.providers-page .inline-actions .primary { grid-column: auto; } }
 
@@ -38,6 +38,23 @@
 
 .parts-request-row { cursor: pointer; }
 .parts-request-row:hover { background: #fafbfd; }
+.parts-delete-overlay { position: fixed; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center; padding: 20px; background: rgba(15,23,42,.58); backdrop-filter: blur(3px); }
+.parts-delete-modal { width: min(500px, 100%); overflow: hidden; border: 1px solid #d7e0ea; border-radius: 14px; background: #fff; box-shadow: 0 24px 70px rgba(15,23,42,.25); }
+.parts-delete-modal > header, .parts-delete-modal > footer { display: flex; align-items: flex-start; justify-content: space-between; gap: 15px; padding: 18px 20px; }
+.parts-delete-modal > header { border-bottom: 1px solid var(--line); background: #fffafa; }
+.parts-delete-modal > header h2 { margin: 4px 0; font-size: 18px; }
+.parts-delete-modal > header p { margin: 0; color: var(--muted); font-size: 12px; }
+.parts-delete-modal .eyebrow { color: #b42318; font-size: 10px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
+.parts-delete-body { display: grid; gap: 14px; padding: 20px; }
+.parts-delete-body > p { margin: 0; padding: 10px 12px; border: 1px solid #f3c4c4; border-radius: 8px; background: #fff7f7; color: #7f1d1d; font-size: 12px; line-height: 1.45; }
+.parts-delete-body label { display: grid; gap: 6px; color: #475569; font-size: 11px; font-weight: 800; text-transform: uppercase; }
+.parts-delete-body select, .parts-delete-body textarea { box-sizing: border-box; width: 100%; padding: 9px 10px; border: 1px solid #cfd9e5; border-radius: 8px; background: #fff; color: var(--text); font: inherit; text-transform: none; }
+.parts-delete-body textarea { min-height: 90px; resize: vertical; }
+.parts-delete-modal > footer { justify-content: flex-end; border-top: 1px solid var(--line); background: #fbfcfd; }
+.parts-delete-modal .danger { background: #b42318; color: #fff; }
+.parts-delete-modal .danger:hover { background: #941c16; }
+.parts-requests-page .global-parts-table th:last-child, .parts-requests-page .global-parts-table td:last-child { width: 100px; }
+@media(max-width:700px) { .parts-delete-overlay { align-items: flex-end; padding: 0; }.parts-delete-modal { width: 100%; border-radius: 14px 14px 0 0; }.parts-delete-modal > header, .parts-delete-modal > footer, .parts-delete-body { padding-right: 16px; padding-left: 16px; }.parts-delete-modal > footer .btn { flex: 1; } }
 .section-head { display: flex; justify-content: space-between; padding: 16px 18px; border-bottom: 1px solid var(--line); }
 .section-head h2 { margin: 0; font-size: 16px; }.section-head p { margin: 4px 0 0; color: var(--muted); font-size: 12px; }
 .part-line-form { display: grid; grid-template-columns: 1.5fr 1fr .65fr repeat(4, minmax(120px, 1fr)); gap: 10px; padding: 16px; border-bottom: 1px solid var(--line); }
