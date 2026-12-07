@@ -5434,6 +5434,51 @@ a:visited {
 .reception-evidence-card {
   margin-top: 16px;
 }
+/* Cotizaciones: la fila se adapta al ancho disponible y no crea
+   desplazamiento horizontal por la columna adicional de DCTO. */
+.quote-table {
+  overflow-x: hidden;
+}
+.quote-table-head,
+.quote-row {
+  grid-template-columns: minmax(0, 1fr) 58px 78px 78px 82px 27px;
+  min-width: 0;
+}
+.quote-table-head > *,
+.quote-row > * {
+  min-width: 0;
+}
+.quote-row input {
+  box-sizing: border-box;
+  min-width: 0;
+}
+.quote-row strong {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (max-width: 760px) {
+  .quote-table-head {
+    display: none;
+  }
+  .quote-row {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 7px;
+    padding: 9px;
+  }
+  .quote-row > :first-child {
+    grid-column: 1 / -1;
+  }
+  .quote-row > strong {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+  }
+  .quote-row > .quote-remove {
+    justify-self: end;
+  }
+}
 .reception-evidence-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
