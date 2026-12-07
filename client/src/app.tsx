@@ -284,6 +284,7 @@ const navigation: Array<{
   label: string;
   admin?: boolean;
   superadmin?: boolean;
+  roles?: CurrentUser["role"][];
 }> = [
     { route: "dashboard", icon: "▦", label: "Panel principal" },
     { route: "new", icon: "+", label: "Nueva orden" },
@@ -294,7 +295,7 @@ const navigation: Array<{
     { route: "reports", icon: "◫", label: "Reportes", admin: true },
     { route: "audit", icon: "⌁", label: "Auditoría", admin: true },
     { route: "users", icon: "♙", label: "Usuarios", superadmin: true },
-    { route: "configuration", icon: "⚙", label: "Configuración", admin: true },
+    { route: "configuration", icon: "⚙", label: "Configuración", roles: ["SUPERADMINISTRADOR", "ADMINISTRADOR", "ASESOR"] },
   ];
 const titles: Record<Ruta, string> = {
   dashboard: "Panel principal",
@@ -371,7 +372,8 @@ function ContenidoPanel({ user, onLogout, demoMode, demoAvailable }: Readonly<{
 
   const toggleDemoMode = async () => { await solicitarApi(`/demo/${demoMode ? "exit" : "enter"}`, { method: "POST" }); window.location.reload(); };
   const allowed = navigation.filter(
-    (item) => (!item.admin || isAdministrator) && (!item.superadmin || user.role === "SUPERADMINISTRADOR"),
+    (item) => (!item.admin || isAdministrator) && (!item.superadmin || user.role === "SUPERADMINISTRADOR")
+      && (!item.roles || item.roles.includes(user.role)),
   );
   const changeRuta = (next: Ruta) => {
     setMobileNavHidden(false);

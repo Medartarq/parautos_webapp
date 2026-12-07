@@ -20,13 +20,13 @@ enrutadorConfiguracion.get("/configuration", requireAuthentication, async (_requ
   response.json({ igvRate: Number(settings.find((item) => item.key === "igv_rate")?.value ?? 18), insurers: insurers.map((item) => ({ ...item, active: Boolean(item.active), hhPlanchado: Number(item.hhPlanchado), hhMecanica: Number(item.hhMecanica), panoPintura: Number(item.panoPintura) })) });
 });
 
-enrutadorConfiguracion.patch("/configuration/igv", requireAuthentication, requireRoles("SUPERADMINISTRADOR", "ADMINISTRADOR"), async (request, response) => {
+enrutadorConfiguracion.patch("/configuration/igv", requireAuthentication, requireRoles("SUPERADMINISTRADOR", "ADMINISTRADOR", "ASESOR"), async (request, response) => {
   const rate = z.object({ igvRate: z.number().min(0).max(100) }).parse(request.body).igvRate;
   await getPool().query("INSERT INTO app_settings (setting_key, setting_value, updated_by_user_id) VALUES ('igv_rate', ?, ?) ON DUPLICATE KEY UPDATE setting_value=VALUES(setting_value), updated_by_user_id=VALUES(updated_by_user_id)", [rate, request.currentUser!.id]);
   response.status(204).end();
 });
 
-enrutadorConfiguracion.post("/configuration/insurers", requireAuthentication, requireRoles("SUPERADMINISTRADOR", "ADMINISTRADOR"), async (request, response) => {
+enrutadorConfiguracion.post("/configuration/insurers", requireAuthentication, requireRoles("SUPERADMINISTRADOR", "ADMINISTRADOR", "ASESOR"), async (request, response) => {
   const input = insurerSchema.parse(request.body);
   const connection = await getPool().getConnection();
   try {
@@ -38,7 +38,7 @@ enrutadorConfiguracion.post("/configuration/insurers", requireAuthentication, re
   } catch (error) { await connection.rollback(); throw error; } finally { await connection.release(); }
 });
 
-enrutadorConfiguracion.put("/configuration/insurers/:id", requireAuthentication, requireRoles("SUPERADMINISTRADOR", "ADMINISTRADOR"), async (request, response) => {
+enrutadorConfiguracion.put("/configuration/insurers/:id", requireAuthentication, requireRoles("SUPERADMINISTRADOR", "ADMINISTRADOR", "ASESOR"), async (request, response) => {
   const id = z.coerce.number().int().positive().parse(request.params.id); const input = insurerSchema.parse(request.body);
   const connection = await getPool().getConnection();
   try {
