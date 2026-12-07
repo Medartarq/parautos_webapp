@@ -5312,7 +5312,11 @@ a:visited {
   gap: 16px;
 }
 .configuration-card header {
-  padding: 18px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 18px;
 }
 .configuration-igv {
   display: flex;
@@ -5339,15 +5343,37 @@ a:visited {
 }
 .configuration-insurers {
   display: grid;
-  gap: 12px;
-  padding: 0 16px 16px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  padding: 0 12px 12px;
 }
 .configuration-insurers article {
   display: grid;
   gap: 14px;
-  padding: 16px;
+  min-width: 0;
+  padding: 12px;
   border: 1px solid var(--line);
   border-radius: 10px;
+}
+.configuration-insurers article:not(.configuration-add) {
+  align-content: start;
+}
+.configuration-insurers article.configuration-add {
+  grid-column: 1 / -1;
+  gap: 10px;
+}
+.configuration-count {
+  flex: 0 0 auto;
+  padding: 5px 9px;
+  border-radius: 999px;
+  background: #ecfdf3;
+  color: #047857;
+  font-size: 11px;
+  font-weight: 800;
+}
+.configuration-inactive {
+  opacity: .72;
+  background: #f8fafc;
 }
 .configuration-insurer-head {
   display: grid;
@@ -5371,8 +5397,8 @@ a:visited {
 }
 .configuration-rates > div {
   display: grid;
-  gap: 10px;
-  padding: 12px;
+  gap: 7px;
+  padding: 9px;
   background: #f8fafc;
   border-radius: 8px;
 }
@@ -5381,7 +5407,25 @@ a:visited {
   font-size: 13px;
   color: var(--text);
 }
+.configuration-insurer-head {
+  gap: 8px;
+}
+.configuration-insurer-head input,
+.configuration-rates input {
+  min-height: 32px;
+  padding: 6px 8px;
+}
+.configuration-insurers article > .btn {
+  min-height: 32px;
+  padding: 7px 12px;
+}
 @media (max-width: 700px) {
+  .configuration-insurers {
+    grid-template-columns: 1fr;
+  }
+  .configuration-insurers article.configuration-add {
+    grid-column: auto;
+  }
   .configuration-insurer-head,
   .configuration-rates {
     grid-template-columns: 1fr;
