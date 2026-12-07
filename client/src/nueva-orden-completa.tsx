@@ -934,7 +934,7 @@ export function NuevaOrden({ onCreated, draftScope, demoMode }: { onCreated: () 
           />
         )}
         {step === 4 && <PasoEvidencias files={files} setFiles={setFiles} openCamera={openCamera} evidenceDeviceInput={evidenceDeviceInput} addEvidence={addEvidence} diagnosisFile={diagnosisFile} setDiagnosisFile={setDiagnosisFile} setDiagnosisPreview={setDiagnosisPreview} diagnosisPreview={diagnosisPreview} openDiagnosisCamera={() => openCamera("diagnosis")} diagnosisDeviceInput={diagnosisDeviceInput} selectDiagnosis={selectDiagnosis} diagnosisLegibility={diagnosisLegibility} setDiagnosisLegibility={setDiagnosisLegibility} diagnosisReviewState={diagnosisReviewState} setDiagnosisReviewState={setDiagnosisReviewState} diagnosisPending={d.diagnosisPending === "true"} setDiagnosisPending={(value) => set("diagnosisPending", String(value))} />}
-        {step === 5 && <PasoResumen d={d} answers={answers} files={files} damages={damages} signatureCanvas={signatureCanvas} stroke={stroke} point={point} paint={paint} finishSignature={finishSignature} setSignature={setSignature} reviewed={reviewed} setReviewed={setReviewed} accepted={accepted} setAccepted={setAccepted} />}
+        {step === 5 && <PasoResumen d={d} answers={answers} files={files} damages={damages} signatureCanvas={signatureCanvas} stroke={stroke} point={point} paint={paint} finishSignature={finishSignature} setSignature={setSignature} reviewed={reviewed} setReviewed={setReviewed} checklistPending={checklistPending} accepted={accepted} setAccepted={setAccepted} />}
       </div>
       {message && <p className="wizard-message" role="status">{message}</p>}
       <div className="wizard-actions">

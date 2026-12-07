@@ -16,6 +16,7 @@ type SummaryProps = {
   setSignature: Dispatch<SetStateAction<string>>;
   reviewed: boolean;
   setReviewed: Dispatch<SetStateAction<boolean>>;
+  checklistPending: boolean;
   accepted: boolean;
   setAccepted: Dispatch<SetStateAction<boolean>>;
 };
@@ -24,7 +25,7 @@ function StepTitle({ n, title, text }: { n: string; title: string; text: string 
   return <div className="section-title"><span>{n}</span><div><h2>{title}</h2><small>{text}</small></div></div>;
 }
 
-export function PasoResumen({ d, answers, files, damages, signatureCanvas, stroke, point, paint, finishSignature, setSignature, reviewed, setReviewed, accepted, setAccepted }: SummaryProps) {
+export function PasoResumen({ d, answers, files, damages, signatureCanvas, stroke, point, paint, finishSignature, setSignature, reviewed, setReviewed, checklistPending, accepted, setAccepted }: SummaryProps) {
   return (
     <> <div className="summary">
             <StepTitle
@@ -66,6 +67,10 @@ export function PasoResumen({ d, answers, files, damages, signatureCanvas, strok
                 </span>
               </article>
             </div>
+            <section className="service-terms">
+              <h3>Condiciones del servicio</h3>
+              <p>En caso EL CLIENTE no cumpla con retirar su vehículo dentro del plazo de tres (3) días, computados a partir de la fecha de haber recibido el aviso sobre la culminación del trabajo, LA EMPRESA cobrará la suma de S/. 50.00 diarios por el espacio que ocupa el vehículo. En los casos que así lo considere por conveniente, LA EMPRESA se compromete a efectuar la reparación, mantenimiento u otro similar en el plazo señalado, salvo caso fortuito, fuerza mayor, actos de terceros ajenos a nuestro personal, actos u omisiones del cliente. Si por alguna circunstancia fuera necesaria alguna reparación, mantenimiento u otro similar de mayor volumen o un mayor plazo, LA EMPRESA comunicará a EL CLIENTE en el más breve término posible, fijándose un plazo extraordinario para completar el trabajo encomendado. En ningún caso, y bajo ninguna circunstancia, EL CLIENTE tendrá facultad para reclamar el pago de una indemnización por daños y perjuicios, lucro cesante, entre otros, al no haber podido disponer de su vehículo en la fecha señalada. Se considerará como vehículo entregado cuando EL CLIENTE firme el documento de conformidad de salida. Cuando EL CLIENTE no cumpla con pagar la obligación asumida por la reparación, mantenimiento u otro similar, LA EMPRESA queda plenamente autorizada para ejercer derecho de retención sobre el vehículo, hasta que el importe total de la deuda sea íntegramente cancelado.</p>
+            </section>
             <section className="signature-panel">
               <header>
                 <div><h3>Firma de conformidad</h3><p>Solicite al cliente firmar dentro del recuadro.</p></div>
@@ -92,10 +97,11 @@ export function PasoResumen({ d, answers, files, damages, signatureCanvas, strok
               <label>
                 <input
                   type="checkbox"
-                  checked={reviewed}
+                  checked={checklistPending || reviewed}
+                  disabled={checklistPending}
                   onChange={(event) => setReviewed(event.target.checked)}
                 />
-                {" Checklist revisado completamente."}
+                {checklistPending ? " Inventario pendiente; se completará posteriormente desde el detalle del caso." : " Checklist revisado completamente."}
               </label>
               <label>
                 <input
@@ -103,7 +109,7 @@ export function PasoResumen({ d, answers, files, damages, signatureCanvas, strok
                   checked={accepted}
                   onChange={(event) => setAccepted(event.target.checked)}
                 />
-                {" Acepto las condiciones de ingreso."}
+                {" Acepto las condiciones de ingreso y del servicio."}
               </label>
             </section>
             {(!d.mileage || !d.fuel) && (

@@ -5288,6 +5288,25 @@ a:visited {
 .users-form-grid small.form-error {
   color: #b42318;
 }
+.service-terms {
+  margin: 18px 0;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #f8fafc;
+}
+.service-terms h3 {
+  margin: 0 0 8px;
+  color: var(--text);
+  font-size: 14px;
+}
+.service-terms p {
+  margin: 0;
+  color: #475569;
+  font-size: 12px;
+  line-height: 1.55;
+  text-align: justify;
+}
 .checklist-pending-toggle,
 .checklist-consent {
   display: flex;
