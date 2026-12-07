@@ -124,6 +124,29 @@
   width: min(1160px, calc(100vw - 24px));
   right: 12px;
 }
+.independent-quote-entry-inline {
+  position: relative;
+  z-index: auto;
+  top: auto;
+  right: auto;
+  bottom: auto;
+  width: 100%;
+  margin: 0 !important;
+  overflow: hidden;
+  border-radius: 12px;
+  box-shadow: var(--shadow);
+}
+.independent-quote-entry-inline::before {
+  display: none;
+}
+.independent-quote-entry-inline > header {
+  position: relative;
+}
+.independent-quote-entry-inline .quote-total {
+  position: sticky;
+  bottom: 12px;
+  margin-bottom: 0;
+}
 .independent-quote-entry-panel > header {
   min-height: 66px;
   padding: 14px 18px;
