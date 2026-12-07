@@ -667,7 +667,7 @@ function RutaPanel({ route, user, demoMode, dashboardFilter, selectedOrderId, se
       />
     );
     case "new": return (
-      <NuevaOrden key={`${demoMode}:${user.id}`} draftScope={`${demoMode ? "demo" : "production"}:${user.id}`} onCreated={() => changeRuta("orders")} advisorName={user.names} />
+      <NuevaOrden key={`${demoMode}:${user.id}`} draftScope={`${demoMode ? "demo" : "production"}:${user.id}`} onCreated={() => changeRuta("orders")} advisorName={user.names} demoMode={demoMode} />
     );
     case "orders": return (
       <VistaOrdenes onNew={() => changeRuta("new")} onOpen={(orderId) => onOpenOrder(orderId)} initialStatus={dashboardFilter} />

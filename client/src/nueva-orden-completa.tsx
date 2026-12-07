@@ -13,7 +13,6 @@ import {
 import "./nueva-orden-completa.css";
 import "./sugerencia-tipo-carroceria";
 import "./paridad-lista-verificacion";
-import "./carga-datos-demo";
 import { PasoDatos } from "./paso-datos-orden";
 import { PasoDanos } from "./paso-danos-orden";
 import { PasoListaVerificacion, PasoConsideraciones, BANDERAS_CONSIDERACIONES_RECEPCION } from "./pasos-lista-verificacion-orden";
@@ -74,7 +73,7 @@ function readImagePreview(file: File) {
   });
 }
 
-export function NuevaOrden({ onCreated, draftScope }: { onCreated: () => void; advisorName: string; draftScope: string }) {
+export function NuevaOrden({ onCreated, draftScope, demoMode }: { onCreated: () => void; advisorName: string; draftScope: string; demoMode: boolean }) {
   const [catalog, setCatalog] = useState<Catalog>();
   const [step, setStep] = useState(0);
   const [revisarDatos, setRevisarDatos] = useState(false);
@@ -918,6 +917,16 @@ export function NuevaOrden({ onCreated, draftScope }: { onCreated: () => void; a
       </div>
       {message && <p className="wizard-message" role="status">{message}</p>}
       <div className="wizard-actions">
+        {demoMode && !createdOrder && (
+          <button
+            type="button"
+            className="btn small demo-fill-button"
+            onClick={() => window.dispatchEvent(new Event("parautos:fill-demo"))}
+            title="Completa un caso ficticio para una demostración"
+          >
+            Cargar datos demo
+          </button>
+        )}
         {!createdOrder && <button type="button" className="btn small reset-reception-button" disabled={saving || !draftReady} onClick={resetReception}>Reiniciar orden</button>}
         {!createdOrder && <button type="button" className="btn small clear-step-button" disabled={saving} onClick={clearCurrentStep}>Limpiar campos</button>}
         {step > 0 && (
