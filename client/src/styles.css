@@ -5288,6 +5288,61 @@ a:visited {
 .users-form-grid small.form-error {
   color: #b42318;
 }
+.quotes-module-tabs {
+  display: flex;
+  gap: 4px;
+  margin: 0 0 14px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #f8fafc;
+}
+.quotes-module-tabs button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 38px;
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.quotes-module-tabs button:hover {
+  background: #fff;
+  color: var(--text);
+}
+.quotes-module-tabs button.active {
+  background: #fff;
+  color: #c52228;
+  box-shadow: 0 1px 3px #17212b18;
+}
+.quotes-module-tabs strong {
+  display: inline-grid;
+  min-width: 22px;
+  height: 22px;
+  place-items: center;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #fdebec;
+  color: #c52228;
+  font-size: 10px;
+}
+@media (max-width: 700px) {
+  .quotes-module-tabs {
+    overflow-x: auto;
+    justify-content: flex-start;
+  }
+  .quotes-module-tabs button {
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
+}
 .service-terms {
   margin: 18px 0;
   padding: 14px 16px;

@@ -918,6 +918,12 @@ const daysOld = (date: string) => Math.floor((new Date().setHours(0, 0, 0, 0) - 
 
 function VistaCotizaciones({ onOpen, isSuperadmin = false }: Readonly<{ onOpen: (orderId: number) => void; isSuperadmin?: boolean }>) {
   const [search, setSearch] = useState(""); const [stage, setStage] = useState(""); const [modality, setModality] = useState(""); const [age, setAge] = useState(""); const [from, setFrom] = useState(""); const [to, setTo] = useState("");
+  const [tab, setTab] = useState<"create" | "linked" | "independent">("linked");
+  const navigateQuoteTab = (next: "create" | "linked" | "independent") => {
+    if (tab === "create" && next !== "create" && localStorage.getItem("parautos-independent-quote-draft")
+      && !window.confirm("Hay un borrador de cotización sin terminar. ¿Desea cambiar de pestaña y conservarlo?")) return;
+    setTab(next);
+  };
   const paging = usarPaginacion({ search, status: stage, modality, age, from, to, view: "quotes" });
   const ordersQuery = usarConsultaContextual<{ orders: FilaOrden[]; pagination: InformacionPagina; counts: Record<string, number>; estaVencido: number }>("orders", `/orders?${paging.params}`);
   const orders = ordersQuery.data?.orders;
@@ -930,7 +936,13 @@ function VistaCotizaciones({ onOpen, isSuperadmin = false }: Readonly<{ onOpen: 
   ].filter(Boolean);
   const clear = () => { setSearch(""); setStage(""); setModality(""); setAge(""); setFrom(""); setTo(""); };
   return <>
-    <div className="page-head"><div><h1>Cotizaciones</h1><p>Priorice cotizaciones por crear y envíos pendientes de aprobación.</p></div></div>
+    <div className="page-head"><div><h1>Cotizaciones</h1><p>Administre cotizaciones vinculadas e independientes desde un solo espacio.</p></div></div>
+    <nav className="quotes-module-tabs" aria-label="Secciones de cotizaciones">
+      <button className={tab === "create" ? "active" : ""} onClick={() => navigateQuoteTab("create")}>Crear cotización</button>
+      <button className={tab === "linked" ? "active" : ""} onClick={() => navigateQuoteTab("linked")}>Cotizaciones <strong>{(counts.COTIZACION_PENDIENTE ?? 0) + (counts.ESPERA_APROBACION ?? 0)}</strong></button>
+      <button className={tab === "independent" ? "active" : ""} onClick={() => navigateQuoteTab("independent")}>Cotizaciones independientes</button>
+    </nav>
+    {tab === "linked" && <>
     <div className="quote-inbox-metrics">
       <button className={stage === "" ? "active" : ""} onClick={() => setStage("")}><small>Casos por atender</small><strong>{(counts.COTIZACION_PENDIENTE ?? 0) + (counts.ESPERA_APROBACION ?? 0)}</strong></button>
       <button className={stage === "COTIZACION_PENDIENTE" ? "active amber" : "amber"} onClick={() => setStage("COTIZACION_PENDIENTE")}><small>Por cotizar</small><strong>{counts.COTIZACION_PENDIENTE ?? 0}</strong></button>
@@ -950,7 +962,9 @@ function VistaCotizaciones({ onOpen, isSuperadmin = false }: Readonly<{ onOpen: 
       {filterChips.length > 0 && <div className="quote-inbox-resultbar"><div>{filterChips.map((item) => <span key={item}>{item}</span>)}</div><button onClick={clear}>Limpiar filtros</button></div>}
       <Paginacion controls={paging} info={ordersQuery.data?.pagination} busy={ordersQuery.isFetching} />
       <ResultadosCotizaciones orders={orders} visible={visible} loadError={loadError} onOpen={onOpen} />
-    </section><VistaCotizacionesIndependientes isSuperadmin={isSuperadmin} />
+    </section></>}
+    {tab === "create" && <VistaCotizacionesIndependientes isSuperadmin={isSuperadmin} view="create" onCreated={() => setTab("independent")} onCancel={() => setTab("linked")} />}
+    {tab === "independent" && <VistaCotizacionesIndependientes isSuperadmin={isSuperadmin} view="list" />}
   </>;
 }
 
