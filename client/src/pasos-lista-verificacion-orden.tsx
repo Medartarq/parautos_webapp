@@ -38,16 +38,16 @@ export function PasoListaVerificacion({ catalog, answers, setAnswers, notes, set
               title="Checklist de recepción"
               text={`${Object.keys(answers).length} de 44 respondidos · todos obligatorios.`}
             />
-            <div className="checklist-mobile-hint"><strong>Modo rápido</strong><span>Marca una categoría sin novedades o revisa sólo sus excepciones.</span></div>
-            {checklistUndo && <div className="checklist-undo"><span>{checklistUndo.category} se marcó como conforme.</span><button type="button" onClick={undoChecklistCategory}>Deshacer</button></div>}
-            {categories.map((category, categoryIndex) => {
+             <div className="checklist-mobile-hint"><strong>Modo rápido</strong><span>Marca una categoría sin novedades o revisa sólo sus excepciones.</span></div>
+             {checklistUndo && <div className="checklist-undo"><span>{checklistUndo.category} se marcó como conforme.</span><button type="button" onClick={undoChecklistCategory}>Deshacer</button></div>}
+             <label className="checklist-pending-toggle">
+               <input type="checkbox" checked={checklistPending} onChange={(event) => setChecklistPending(event.target.checked)} />
+               <span><strong>Dejar inventario pendiente</strong><small>Podrá completarse posteriormente desde el detalle administrativo del caso.</small></span>
+             </label>
+             {categories.map((category, categoryIndex) => {
               const items = catalog.checklist.filter((item) => item.category === category); const answered = items.filter((item) => answers[item.id]).length; const observations = items.filter((item) => answers[item.id] === "NO").length; const isOpen = openChecklistCategory === category || (!openChecklistCategory && categoryIndex === 0);
               return <section className={`check-category ${isOpen ? "open" : ""}`} key={category}><header><button type="button" className="check-category-toggle" onClick={() => setOpenChecklistCategory(isOpen ? undefined : category)}><span>{category}</span><small>{answered}/{items.length}{observations ? ` · ${observations} observación${observations === 1 ? "" : "es"}` : ""}</small><b aria-hidden="true">{isOpen ? "⌃" : "›"}</b></button>{isOpen && <button type="button" className="check-category-all-good" onClick={() => markCategoryConforming(category)}>Marcar sin novedades</button>}</header>{isOpen && <div className="check-category-items">{items.map((item) => { const showNote = answers[item.id] === "NO"; const quickNote = (value: string) => { setNotes((current) => ({ ...current, [item.id]: current[item.id] ? `${current[item.id]} · ${value}` : value })); setOpenChecklistNotes((current) => ({ ...current, [item.id]: true })); }; return <div className={`check-row ${answers[item.id] === "NO" ? "has-observation" : ""}`} key={item.id}><div className="check-item-main"><strong>{item.name}</strong>{showNote ? <><div className="check-note-templates">{["Rayado", "Golpe", "No opera", "Falta"].map((value) => <button type="button" key={value} onClick={() => quickNote(value)}>{value}</button>)}</div><input className="check-note" placeholder="Describe la observación" value={notes[item.id] || ""} onChange={(event) => setNotes((current) => ({ ...current, [item.id]: event.target.value }))} /></> : <button type="button" className="check-add-note" onClick={() => { setAnswers((current) => ({ ...current, [item.id]: "NO" })); setOpenChecklistNotes((current) => ({ ...current, [item.id]: true })); }}>+ Añadir observación</button>}</div><div className="segmented"><button type="button" className={answers[item.id] === "SI" ? "selected" : ""} onClick={() => setAnswers((current) => ({ ...current, [item.id]: "SI" }))}>OK</button><button type="button" className={answers[item.id] === "NO" ? "selected no" : ""} onClick={() => { setAnswers((current) => ({ ...current, [item.id]: "NO" })); setOpenChecklistNotes((current) => ({ ...current, [item.id]: true })); }}>OBS</button></div></div>; })}</div>}</section>;
             })}
-            <label className="checklist-pending-toggle">
-              <input type="checkbox" checked={checklistPending} onChange={(event) => setChecklistPending(event.target.checked)} />
-              <span><strong>Dejar inventario pendiente</strong><small>Podrá completarse posteriormente desde el detalle administrativo del caso.</small></span>
-            </label>
           
     </>
   );
