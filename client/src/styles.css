@@ -5347,6 +5347,34 @@ a:visited {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.reception-evidence-upload {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  padding: 0 16px 16px;
+}
+.reception-evidence-upload label {
+  display: grid;
+  gap: 5px;
+  flex: 1;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+.reception-evidence-upload input {
+  min-height: 38px;
+  padding: 7px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+  font: inherit;
+}
+@media (max-width: 700px) {
+  .reception-evidence-upload {
+    align-items: stretch;
+    flex-direction: column;
+  }
+}
 .checklist-pending-toggle,
 .checklist-consent {
   display: flex;
