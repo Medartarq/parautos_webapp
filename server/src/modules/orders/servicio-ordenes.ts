@@ -279,8 +279,8 @@ export async function listOrders(repository: OrdersListRepository = mariaDbOrder
   return repository.listOrders();
 }
 
-export async function getOperationalPendingNotifications(repository: OrdersNavigationRepository = mariaDbOrdersNavigationRepository) {
-  const [diagnosisPending, quotePending, checklistPending = []] = await repository.pendingNotifications();
+export async function getOperationalPendingNotifications(advisorUserId?: number, repository: OrdersNavigationRepository = mariaDbOrdersNavigationRepository) {
+  const [diagnosisPending, quotePending, checklistPending = []] = await repository.pendingNotifications(advisorUserId);
   const diagnosisCount = Number(diagnosisPending[0]?.groupTotal ?? diagnosisPending.length);
   const quoteCount = Number(quotePending[0]?.groupTotal ?? quotePending.length);
   const checklistCount = Number(checklistPending[0]?.groupTotal ?? checklistPending.length);

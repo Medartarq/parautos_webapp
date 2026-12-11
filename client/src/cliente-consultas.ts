@@ -22,10 +22,13 @@ export async function limpiarConsultasSesion(client = clienteConsultas) {
 export async function invalidarConsultasOrden(path: string, method: string, client = clienteConsultas) {
   if (["GET", "HEAD", "OPTIONS"].includes(method)) return;
   const pathname = path.split("?")[0];
-  if (!/^\/(orders(?:\/|$)|attachments\/orders\/)/.test(pathname)) return;
+  if (!/^\/(orders(?:\/|$)|parts(?:\/|$)|notifications(?:\/|$)|attachments\/orders\/)/.test(pathname)) return;
   if (/\/(reception-draft|quote-draft)$/.test(pathname)) return;
+  const resources = pathname.startsWith("/notifications")
+    ? ["notifications"]
+    : ["orders", "reports", "navigation-summary", "pending-notifications", "notifications", "parts"];
   const predicate = (query: { queryKey: readonly unknown[] }) => query.queryKey[0] === "session"
-    && ["orders", "reports", "navigation-summary", "pending-notifications"].includes(String(query.queryKey[3]));
+    && resources.includes(String(query.queryKey[3]));
   await client.cancelQueries({ predicate });
   await client.invalidateQueries({ predicate });
 }

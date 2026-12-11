@@ -372,6 +372,50 @@ export type ApiError = {
   };
 };
 
+export const notificationCategorySchema = z.enum([
+  "ORDENES",
+  "DIAGNOSTICO",
+  "COTIZACIONES",
+  "REPUESTOS",
+  "CONTROL",
+]);
+export type NotificationCategory = z.infer<typeof notificationCategorySchema>;
+
+export const notificationSeveritySchema = z.enum([
+  "INFO",
+  "WARNING",
+  "CRITICAL",
+  "SUCCESS",
+]);
+export type NotificationSeverity = z.infer<typeof notificationSeveritySchema>;
+
+export type NotificationItem = {
+  key: string;
+  category: NotificationCategory;
+  eventType: string;
+  severity: NotificationSeverity;
+  title: string;
+  message?: string;
+  entityType?: string;
+  entityId?: number;
+  orderId?: number;
+  orderNumber?: string;
+  partsRequestId?: number;
+  partsRequestLineId?: number;
+  requestNumber?: string;
+  plate?: string;
+  client?: string;
+  assigneeUserId?: number;
+  metadata?: Record<string, unknown>;
+  createdAt: string;
+};
+
+export type NotificationsResponse = {
+  total: number;
+  categories: Array<{ category: NotificationCategory; count: number }>;
+  items: NotificationItem[];
+};
+
 /** Identity as recorded at reception, independent from mutable master records. */
 export type ReceptionIdentitySnapshot = {
   client: string; documentType: string; documentNumber: string;

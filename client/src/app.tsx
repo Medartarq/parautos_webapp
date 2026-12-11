@@ -8,7 +8,7 @@ import {
   type SubmitEvent,
   type ReactNode,
 } from "react";
-import type { CurrentUser } from "@parautos/shared";
+import type { CurrentUser, NotificationItem } from "@parautos/shared";
 import loginBackground from "./assets/login-background.webp";
 import logo from "./assets/logo_parautos.svg";
 import "./estilos-recepcion.css";
@@ -19,6 +19,7 @@ import { NuevaOrden } from "./nueva-orden-completa";
 import { VistaCotizacionesIndependientes } from "./vista-cotizaciones-independientes";
 import { VistaConfiguracion } from "./vista-configuracion";
 import { solicitarApi } from "./cliente-api";
+import { CentroNotificaciones } from "./centro-notificaciones";
 import { useQuery } from "@tanstack/react-query";
 import { ContextoAmbitoDatos, usarConsultaContextual } from "./consulta-contextual";
 import { Paginacion, usarPaginacion, type InformacionPagina } from "./paginacion";
@@ -386,6 +387,17 @@ function ContenidoPanel({ user, onLogout, demoMode, demoAvailable }: Readonly<{
     setReminderOpen(false);
     changeRuta("orderDetail");
   };
+  const openNotification = (item: NotificationItem) => {
+    if (item.partsRequestId) {
+      setSelectedPartsRequestId(item.partsRequestId);
+      changeRuta("partsDetail");
+      return;
+    }
+    if (!item.orderId) return;
+    setSelectedOrderId(item.orderId);
+    setSelectedOrderTab(item.category === "COTIZACIONES" ? "quotes" : item.category === "CONTROL" ? "control" : item.category === "REPUESTOS" ? "parts" : "reception");
+    changeRuta("orderDetail");
+  };
   useEffect(() => {
     localStorage.setItem("parautos-sidebar-mode", sidebarMode);
   }, [sidebarMode]);
@@ -512,7 +524,7 @@ function ContenidoPanel({ user, onLogout, demoMode, demoAvailable }: Readonly<{
           </div>
           <div className="top-actions">
             {user.role === "SUPERADMINISTRADOR" && demoAvailable && <button className={`demo-mode-toggle${demoMode ? " active" : ""}`} onClick={() => void toggleDemoMode()}>{demoMode ? "Salir de demo" : "Modo demo"}</button>}
-            <CentroNotificaciones notifications={operationalPending} onOpen={openPending} />
+            <CentroNotificaciones onOpen={openNotification} />
             <MenuPerfil user={user} onLogout={() => onLogout().catch(() => setSessionError("No fue posible cerrar la sesión. Verifique la conexión e inténtelo nuevamente."))} onChangePassword={() => setShowPasswordModal(true)} />
           </div>
         </header>
@@ -608,16 +620,6 @@ function ContenidoPanel({ user, onLogout, demoMode, demoAvailable }: Readonly<{
   );
 }
 
-function CentroNotificaciones({ notifications, onOpen }: Readonly<{ notifications: NotificacionesPendientesOperativas; onOpen: (item: ElementoPendienteOperativo) => void }>) {
-  const [open, setOpen] = useState(false);
-  return <div className="notification-center">
-    <button className="bell" title="Pendientes operativos" aria-label={`${notifications.total} pendientes operativos`} aria-expanded={open} onClick={() => setOpen((value) => !value)}>
-      <IconoCampana />{notifications.total > 0 && <b>{notifications.total > 99 ? "99+" : notifications.total}</b>}
-    </button>
-    {open && <PanelNotificacionesOperativas notifications={notifications} onClose={() => setOpen(false)} onOpen={(item) => { setOpen(false); onOpen(item); }} />}
-  </div>;
-}
-
 function MenuPerfil({ user, onLogout, onChangePassword }: Readonly<{ user: CurrentUser; onLogout: () => Promise<void>; onChangePassword: () => void }>) {
   const [open, setOpen] = useState(false);
   const container = useRef<HTMLDivElement>(null);
@@ -700,22 +702,6 @@ function RutaPanel({ route, user, demoMode, dashboardFilter, selectedOrderId, se
       <Suspense fallback={<div className="empty">Cargando reportes...</div>}><VistaReportes /></Suspense>
     );
   }
-}
-
-function PanelNotificacionesOperativas({ notifications, onClose, onOpen }: Readonly<{ notifications: NotificacionesPendientesOperativas; onClose: () => void; onOpen: (item: ElementoPendienteOperativo) => void }>) {
-  const items = elementosPendientes(notifications);
-  const closeButton = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    const trigger = document.activeElement;
-    closeButton.current?.focus();
-    return () => { if (trigger instanceof HTMLElement) trigger.focus(); };
-  }, []);
-  return <dialog open className="notifications-panel" aria-label="Pendientes operativos" onKeyDown={(event) => { if (event.key === "Escape") onClose(); }}>
-    <header><div><strong>Pendientes operativos</strong><small>{notifications.total} por atender</small></div><button ref={closeButton} className="btn small" type="button" onClick={onClose} aria-label="Cerrar pendientes">×</button></header>
-    {items.length ? <div className="notifications-list">{items.slice(0, 8).map((item) => <button key={`${item.kind}-${item.id}`} className={`notification-item ${item.kind === "DIAGNOSIS_PENDING" ? "operational-diagnosis" : "operational-quote"}`} onClick={() => onOpen(item)}>
-      <strong>{item.kind === "DIAGNOSIS_PENDING" ? "Diagnóstico pendiente de subir" : item.kind === "CHECKLIST_PENDING" ? "Checklist pendiente de completar" : "Cotización pendiente de crear"}</strong><span>{item.orderNumber} · {item.plate} · {item.client}</span><small>{relativeDate(item.createdAt)}</small>
-    </button>)}</div> : <p className="notification-empty">No hay pendientes operativos.</p>}
-  </dialog>;
 }
 
 function RecordatorioOperativo({ notifications, onClose, onView }: Readonly<{ notifications: NotificacionesPendientesOperativas; onClose: () => void; onView: () => void }>) {

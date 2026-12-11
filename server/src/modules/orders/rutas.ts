@@ -51,8 +51,8 @@ enrutadorOrdenes.get("/reception-catalog", async (_request, response) =>
 enrutadorOrdenes.get("/navigation-summary", async (_request, response) =>
   response.json(await getNavigationSummary()),
 );
-enrutadorOrdenes.get("/pending-notifications", async (_request, response) =>
-  response.json(await getOperationalPendingNotifications()),
+enrutadorOrdenes.get("/pending-notifications", async (request, response) =>
+  response.json(await getOperationalPendingNotifications(request.currentUser!.role === "ASESOR" ? request.currentUser!.id : undefined)),
 );
 const receptionDraftSchema = z.object({ revision: z.number().int().positive().optional(), currentStep: z.number().int().min(0).max(6), payload: z.record(z.string(), z.unknown()) });
 const adminCorrectionSchema = z.object({ reason: z.string().trim().min(8).max(1000) });

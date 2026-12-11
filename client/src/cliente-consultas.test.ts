@@ -41,3 +41,22 @@ it("invalidates affected resources after a mutation but not during draft autosav
     expect(client.getQueryState(key)?.isInvalidated).toBe(true);
   } finally { client.clear(); }
 });
+
+it("refreshes typed notifications after parts changes and dismissals", async () => {
+  const client = crearClienteConsultas();
+  const scope = { userId: 1, mode: "production" } as const;
+  const ordersKey = claveRecurso(scope, "orders");
+  const notificationsKey = claveRecurso(scope, "notifications");
+  try {
+    client.setQueryData(ordersKey, ["before"]);
+    client.setQueryData(notificationsKey, { total: 0 });
+    await invalidarConsultasOrden("/notifications/dismiss", "POST", client);
+    expect(client.getQueryState(notificationsKey)?.isInvalidated).toBe(true);
+    expect(client.getQueryState(ordersKey)?.isInvalidated).toBe(false);
+
+    client.setQueryData(ordersKey, ["before"]);
+    await invalidarConsultasOrden("/parts/lines/1/movements", "POST", client);
+    expect(client.getQueryState(notificationsKey)?.isInvalidated).toBe(true);
+    expect(client.getQueryState(ordersKey)?.isInvalidated).toBe(true);
+  } finally { client.clear(); }
+});

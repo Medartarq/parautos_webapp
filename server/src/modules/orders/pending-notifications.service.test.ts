@@ -42,4 +42,14 @@ describe("operational pending notifications", () => {
     expect(String(database.pool.query.mock.calls[0][0])).toContain("diagnosis_pending_reminder = 1");
     expect(String(database.pool.query.mock.calls[1][0])).toContain("NOT EXISTS (SELECT 1 FROM quote_versions");
   });
+
+  it("limits operational reminders to the orders assigned to an advisor", async () => {
+    database.pool.query.mockResolvedValue([]);
+    await getOperationalPendingNotifications(42);
+    expect(database.pool.query).toHaveBeenCalledTimes(3);
+    for (const [sql, values] of database.pool.query.mock.calls) {
+      expect(String(sql)).toContain("o.advisor_user_id = ?");
+      expect(values).toEqual([42]);
+    }
+  });
 });

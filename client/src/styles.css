@@ -4357,6 +4357,112 @@ a:visited {
 }
 .notification-center {
   position: relative;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.notification-trigger {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  color: #475569;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: #eef2f7;
+  cursor: pointer;
+}
+.notification-trigger svg {
+  width: 18px;
+  height: 18px;
+}
+.notification-trigger b {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  color: #fff;
+  border-radius: 999px;
+  background: #b4232a;
+  font-size: 10px;
+  line-height: 17px;
+  text-align: center;
+}
+.notification-trigger:hover,
+.notification-trigger[aria-expanded="true"] {
+  border-color: currentColor;
+  background: #fff;
+}
+.notification-trigger.ordenes { color: #475569; }
+.notification-trigger.diagnostico { color: #a16207; background: #fef3c7; }
+.notification-trigger.cotizaciones { color: #b4232a; background: #fee2e2; }
+.notification-trigger.repuestos { color: #1d4ed8; background: #dbeafe; }
+.notification-trigger.control { color: #15803d; background: #dcfce7; }
+.notification-trigger.empty { color: #64748b; }
+.notification-panel-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.notification-item.typed {
+  display: flex;
+  align-items: stretch;
+  gap: 0;
+  padding: 0;
+  border-bottom: 1px solid #d8e0e8;
+  background: #fff;
+}
+.notification-body {
+  flex: 1;
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  padding: 12px 8px 12px 14px;
+  color: inherit;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+.notification-body:hover {
+  background: #f8fafc;
+}
+.notification-dismiss {
+  flex: 0 0 auto;
+  align-self: flex-start;
+  width: 26px;
+  height: 26px;
+  margin: 8px 8px 0 0;
+  padding: 0;
+  color: #64748b;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  font-size: 17px;
+  line-height: 1;
+  cursor: pointer;
+}
+.notification-dismiss:hover {
+  color: #b4232a;
+  background: #fee2e2;
+}
+.notification-item.typed.critical strong { color: #b4232a; }
+.notification-item.typed.warning strong { color: #a16207; }
+.notification-item.typed.success strong { color: #15803d; }
+.notification-item.typed.info strong { color: #1d4ed8; }
+@media (max-width: 700px) {
+  .notification-trigger {
+    width: 30px;
+    height: 30px;
+  }
+  .notification-trigger svg {
+    width: 16px;
+    height: 16px;
+  }
 }
 .notifications-panel {
   position: absolute;

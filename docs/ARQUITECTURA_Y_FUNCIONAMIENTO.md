@@ -902,7 +902,20 @@ Devuelve:
 
 - Diagnóstico pendiente: `diagnosis_pending_reminder = 1` y orden no terminal.
 - Cotización pendiente: orden en `COTIZACION_PENDIENTE`, sin diagnóstico pendiente y sin versiones de cotización.
+- Para `ASESOR`, los tres grupos se limitan a órdenes cuyo `advisor_user_id` coincide con el usuario; administradores ven el panorama completo.
 - `quotePending` se recorta para que el panel no muestre más de 8 elementos combinados; los conteos reflejan el total.
+
+**Centro de notificaciones tipadas**
+
+`GET /notifications` devuelve `{ total, categories, items }`. Las categorías son `ORDENES`, `DIAGNOSTICO`, `COTIZACIONES`, `REPUESTOS` y `CONTROL`.
+
+- Las alertas operativas de órdenes, recepción, diagnóstico, cotización, control y repuestos se derivan del estado actual en cada lectura.
+- Los eventos de repuestos (solicitud creada, proveedor asignado, pedido, recepción conforme/dañada/equivocada, entrega al técnico, instalación, devoluciones, cierre y cancelación) se persisten en `notifications`.
+- Cada elemento incluye `key`, severidad (`INFO`, `WARNING`, `CRITICAL`, `SUCCESS`), orden, solicitud, placa, cliente y fecha.
+- Un `ASESOR` solo recibe notificaciones de sus órdenes o de solicitudes donde es propietario o asesor de la orden vinculada; administradores ven todo.
+- `POST /notifications/dismiss` con `{ keys: [...] }` oculta notificaciones solo para el usuario actual.
+- `POST /notifications/dismiss-category` con `{ category }` oculta todas las notificaciones visibles de esa categoría para el usuario actual.
+- El ocultamiento se guarda en `notification_dismissals` por `user_id` y `notification_key`; no borra el evento ni la auditoría operativa.
 
 **`GET /orders/recent`**
 
@@ -1550,7 +1563,8 @@ El panel usa:
 
 - `GET /orders/recent` para las últimas 5 órdenes y los conteos por estado.
 - `GET /orders/navigation-summary` para siniestros pendientes.
-- `GET /orders/pending-notifications` para diagnósticos y cotizaciones pendientes.
+- `GET /orders/pending-notifications` para diagnósticos, checklists y cotizaciones pendientes.
+- `GET /notifications` para el centro tipado con iconos por categoría y ocultamiento individual por usuario.
 
 Muestra:
 
