@@ -416,6 +416,45 @@ export type NotificationsResponse = {
   items: NotificationItem[];
 };
 
+export const assistantQuerySchema = z.object({
+  message: z.string().trim().min(1).max(600),
+  route: z.string().trim().max(60).optional(),
+  mode: z.enum(["production", "demo"]).optional(),
+});
+export type AssistantQuery = z.infer<typeof assistantQuerySchema>;
+
+export type AssistantLink = {
+  route: string;
+  label: string;
+};
+
+export type AssistantRelatedArticle = {
+  id: string;
+  title: string;
+  category: string;
+  summary: string;
+};
+
+export type AssistantAnswer = {
+  source: "ARTICLE" | "ERROR" | "GUIDE" | "FALLBACK";
+  articleId?: string;
+  errorCode?: string;
+  title: string;
+  category: string;
+  summary: string;
+  content: string;
+  steps: string[];
+  tips: string[];
+  warnings: string[];
+  links: AssistantLink[];
+  related: AssistantRelatedArticle[];
+  suggestions: string[];
+};
+
+export type AssistantSuggestionsResponse = {
+  suggestions: string[];
+};
+
 /** Identity as recorded at reception, independent from mutable master records. */
 export type ReceptionIdentitySnapshot = {
   client: string; documentType: string; documentNumber: string;

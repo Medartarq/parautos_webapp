@@ -20,6 +20,7 @@ import { VistaCotizacionesIndependientes } from "./vista-cotizaciones-independie
 import { VistaConfiguracion } from "./vista-configuracion";
 import { solicitarApi } from "./cliente-api";
 import { CentroNotificaciones } from "./centro-notificaciones";
+import { AsistenteParautos } from "./asistente-parautos";
 import { useQuery } from "@tanstack/react-query";
 import { ContextoAmbitoDatos, usarConsultaContextual } from "./consulta-contextual";
 import { Paginacion, usarPaginacion, type InformacionPagina } from "./paginacion";
@@ -616,6 +617,13 @@ function ContenidoPanel({ user, onLogout, demoMode, demoAvailable }: Readonly<{
           </div>
         </div>
       )}
+      <AsistenteParautos
+        user={user}
+        route={route}
+        routeLabel={titles[route]}
+        demoMode={demoMode}
+        onNavigate={(destino) => changeRuta(destino as Ruta)}
+      />
     </div>
   );
 }

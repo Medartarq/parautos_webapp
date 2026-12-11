@@ -21,6 +21,7 @@ import { demoContext } from "./middleware/demo-context.js";
 import { lookupsRouter } from "./modules/lookups/routes.js";
 import { enrutadorRepuestos } from "./modules/parts/rutas.js";
 import { enrutadorNotificaciones } from "./modules/notifications/rutas.js";
+import { enrutadorAsistente } from "./modules/assistant/rutas.js";
 
 export function createApp(): express.Express {
   const env = getEnvironment();
@@ -43,6 +44,7 @@ export function createApp(): express.Express {
   app.use("/api/v1/orders", demoContext, enrutadorOrdenes);
   app.use("/api/v1/parts", demoContext, enrutadorRepuestos);
   app.use("/api/v1/notifications", demoContext, enrutadorNotificaciones);
+  app.use("/api/v1/assistant", enrutadorAsistente);
   app.use("/api/v1/audit", demoContext, auditRouter);
   app.use("/api/v1/reports", demoContext, enrutadorReportes);
   app.use("/api/v1/attachments", demoContext, enrutadorAdjuntos);

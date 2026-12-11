@@ -52,6 +52,33 @@ La tabla `schema_migrations` registra las aplicadas en cada base de datos.
 La API aplica estas reglas por ruta; ocultar una opción del menú no es el único
 control de autorización.
 
+## Asistente local de ayuda
+
+La burbuja **Ayuda** de la esquina inferior derecha abre un asistente
+determinístico que responde con la documentación interna de la aplicación. No
+usa agentes, modelos de lenguaje ni servicios de IA externos, y no envía datos
+de la instalación a terceros.
+
+- La base de conocimiento tipada está en
+  [`server/src/modules/assistant/conocimiento.ts`](server/src/modules/assistant/conocimiento.ts):
+  módulos, flujos, estados, roles, documentos, modo demo y catálogo de errores.
+- [`buscador.ts`](server/src/modules/assistant/buscador.ts) normaliza acentos,
+  aplica sinónimos y ordena los artículos por relevancia; el clasificador de
+  [`servicio.ts`](server/src/modules/assistant/servicio.ts) resuelve saludos,
+  códigos de error, preguntas de rol y fallback controlado.
+- Los endpoints autenticados son `POST /api/v1/assistant/query` y
+  `GET /api/v1/assistant/suggestions?route=<ruta>`.
+- La interfaz está en
+  [`client/src/asistente-parautos.tsx`](client/src/asistente-parautos.tsx),
+  recibe el rol, la ruta actual y el modo demo/producción, y solo ofrece enlaces
+  permitidos para el rol. Es de solo lectura: explica procedimientos y navega,
+  pero no modifica datos.
+
+Para ampliar la cobertura, agregue un artículo al arreglo `articulos` o una
+entrada a `erroresConocidos`; las pruebas de
+[`servicio.test.ts`](server/src/modules/assistant/servicio.test.ts) verifican
+normalización, sinónimos, detección de códigos y restricciones por rol.
+
 ## Archivos en producción
 
 En desarrollo se utiliza `STORAGE_PROVIDER=local`. Para Hostinger configure un
